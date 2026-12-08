@@ -21,7 +21,8 @@
     "migration:run": "pnpm typeorm migration:run",
     "migration:revert": "pnpm typeorm migration:revert",
     "line": "line --profile ./runtime/line-session.json",
-    "typecheck": "tsc -p . --noEmit"
+    "typecheck": "tsc -p . --noEmit",
+    "lint:layers": "node scripts/check-layers.mjs"
   },
   "dependencies": {
     "@evex-dev/linejs-cli": "0.1.6",

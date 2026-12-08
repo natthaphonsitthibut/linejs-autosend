@@ -15,7 +15,7 @@
     "dev:web": "pnpm --filter @linejs-autosend/web dev",
     "test": "pnpm -r test",
     "test:e2e": "pnpm build && pnpm --filter @linejs-autosend/web test:e2e",
-    "lint": "eslint . --max-warnings=0",
+    "lint": "eslint . --max-warnings=0 && pnpm --filter @linejs-autosend/api lint:layers",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
