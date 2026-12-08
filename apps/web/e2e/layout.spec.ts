@@ -54,11 +54,23 @@ for (const viewport of [
       groups: [1, 2, 3],
     });
     for (const tab of [/^รอบการส่ง/, /ประวัติการส่ง/]) {
-      await page.getByRole('button', { name: tab }).click();
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      // Widest overflow on any frame while the tab content slides in, not just after it settles.
+      const overflow = page.evaluate(
+        () =>
+          new Promise<number>((done) => {
+            const end = performance.now() + 500;
+            let worst = 0;
+            const frame = () => {
+              const el = document.documentElement;
+              worst = Math.max(worst, el.scrollWidth - el.clientWidth);
+              if (performance.now() < end) requestAnimationFrame(frame);
+              else done(worst);
+            };
+            requestAnimationFrame(frame);
+          }),
       );
-      expect(overflow).toBeLessThanOrEqual(0);
+      await page.getByRole('button', { name: tab }).click();
+      expect(await overflow).toBeLessThanOrEqual(0);
     }
   });
 }
