@@ -91,9 +91,19 @@ export default defineConfig(
     rules: {
       '@angular-eslint/component-selector': [
         'error',
-        { type: 'element', prefix: 'app', style: 'kebab-case' },
+        { type: 'element', prefix: ['app', 'hlm'], style: 'kebab-case' },
+      ],
+      '@angular-eslint/directive-selector': [
+        'error',
+        { type: 'attribute', prefix: ['app', 'hlm'], style: 'camelCase' },
       ],
     },
+  },
+
+  // spartan helm (generated into the repo, owned by us): its inputs are aliased on purpose (e.g. `class`).
+  {
+    files: ['apps/web/src/shared/ui/**/*.ts'],
+    rules: { '@angular-eslint/no-input-rename': 'off' },
   },
   {
     files: ['apps/web/src/**/*.html'],
