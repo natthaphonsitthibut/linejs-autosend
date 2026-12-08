@@ -1,22 +1,30 @@
-import { ChangeDetectionStrategy, Component, computed, OnDestroy, OnInit, signal } from '@angular/core';
-import { AccountStatus, api, ApiError, daysLabel, Delivery, formatStamp, formatWhen, Group, LoginState, ScheduleView, Settings, statusLabel } from './api';
+import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { AccountStatus, api, ApiError, daysLabel, Delivery, formatStamp, formatWhen, Group, LoginState, ScheduleView, Settings, statusLabel, week } from './api';
+import { NgIcon } from '@ng-icons/core';
 import { Editor } from './editor';
+import { icons } from './icons';
 import { Qr } from './qr';
+import { ToastHost, Toasts } from './toast';
 
 type Confirm = { kind: 'send' | 'remove' | 'resend' | 'logout'; id: number } | null;
+type View = 'rounds' | 'history';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Editor, Qr],
+  imports: [Editor, Qr, ToastHost, NgIcon],
+  viewProviders: [icons],
   templateUrl: './app.html',
 })
 export class App implements OnInit, OnDestroy {
+  private readonly toasts = inject(Toasts);
   readonly statusLabel = statusLabel;
   readonly daysLabel = daysLabel;
   readonly formatWhen = formatWhen;
   readonly formatStamp = formatStamp;
+  readonly week = week;
 
+  readonly view = signal<View>('rounds');
   readonly settings = signal<Settings | null>(null);
   readonly account = signal<AccountStatus | null>(null);
   readonly login = signal<LoginState>({ step: 'idle' });
@@ -27,97 +35,159 @@ export class App implements OnInit, OnDestroy {
   readonly editing = signal<ScheduleView | 'new' | null>(null);
   readonly confirm = signal<Confirm>(null);
   readonly opened = signal<number | null>(null);
-  readonly error = signal('');
-  readonly notice = signal('');
+  readonly loadError = signal('');
+  /** History rows that arrived after the first load; they get a short highlight. */
+  readonly fresh = signal<Set<number>>(new Set());
 
   readonly loggedIn = computed(() => this.account()?.loggedIn === true);
   readonly loggingIn = computed(() => ['starting', 'scan', 'pin'].includes(this.login().step));
   readonly sending = computed(() => this.history()?.some(d => d.status === 'sending') ?? false);
+  readonly attention = computed(() => this.history()?.filter(d => d.status === 'failed' || d.status === 'unknown').length ?? 0);
   readonly editingSchedule = computed(() => { const e = this.editing(); return e === 'new' ? null : e; });
+  readonly activeCount = computed(() => this.schedules()?.filter(s => s.enabled).length ?? 0);
+  /** Seconds left on the QR/PIN, ticking once a second while connecting. */
+  private readonly now = signal(Date.now());
+  readonly loginLeft = computed(() => {
+    const l = this.login();
+    return l.step === 'scan' || l.step === 'pin' ? Math.max(0, Math.ceil((Date.parse(l.expiresAt) - this.now()) / 1000)) : null;
+  });
+  readonly loginTotal = 180;
+  readonly loginClock = computed(() => { const s = this.loginLeft() ?? 0; return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); });
+  private ticker?: ReturnType<typeof setInterval>;
+  readonly loginStep = computed(() => ({ starting: 1, scan: 1, pin: 2, done: 3, failed: 0, idle: 0 })[this.login().step]);
 
-  private timers: ReturnType<typeof setTimeout>[] = [];
+  private seen: Set<number> | null = null;
+  private timer?: ReturnType<typeof setTimeout>;
   private loginTimer?: ReturnType<typeof setTimeout>;
 
   async ngOnInit() {
-    await Promise.all([this.loadSettings(), this.loadAccount(), this.loadSchedules(), this.loadHistory()]);
+    await Promise.all([this.loadSettings(), this.loadAccount(true), this.loadSchedules(), this.loadHistory()]);
     if (this.loggedIn()) void this.loadGroups();
     this.loop();
   }
-  ngOnDestroy() { this.timers.forEach(clearTimeout); clearTimeout(this.loginTimer); }
+  ngOnDestroy() { clearTimeout(this.timer); clearTimeout(this.loginTimer); clearInterval(this.ticker); }
 
-  /** Keeps history and next-run times fresh: quickly while something is sending. */
+  /** Keeps history and next-run times current: every 2 s while something is sending, otherwise every 15 s. */
   private loop() {
-    const t = setTimeout(async () => {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(async () => {
       if (!document.hidden) await Promise.all([this.loadHistory(), this.loadSchedules()]);
       this.loop();
     }, this.sending() ? 2000 : 15000);
-    this.timers = [t];
   }
 
-  async loadSettings() { try { this.settings.set(await api.settings()); } catch (e) { this.fail(e); } }
-  async loadAccount() {
-    try { const a = await api.account(); this.account.set(a); this.login.set(a.login); } catch (e) { this.fail(e); }
+  async retryLoad() { this.loadError.set(''); await this.ngOnInit(); }
+  async loadSettings() { try { this.settings.set(await api.settings()); } catch (e) { this.loadError.set(text(e)); } }
+  async loadAccount(first = false) {
+    try {
+      const a = await api.account();
+      this.account.set(a);
+      // A failure left over from an earlier visit is not news: clear it instead of showing it again.
+      if (first && a.login.step === 'failed') { await api.cancelLogin().catch(() => undefined); this.login.set({ step: 'idle' }); }
+      else this.login.set(a.login);
+      if (this.loggingIn()) this.pollLogin();
+    } catch (e) { this.loadError.set(text(e)); }
   }
-  async loadSchedules() { try { this.schedules.set(await api.schedules()); } catch (e) { this.fail(e); } }
-  async loadHistory() { try { this.history.set(await api.history()); } catch (e) { this.fail(e); } }
+  async loadSchedules() { try { this.schedules.set(await api.schedules()); } catch (e) { this.loadError.set(text(e)); } }
+  async loadHistory() {
+    try {
+      const rows = await api.history();
+      if (this.seen) {
+        const added = rows.filter(r => !this.seen!.has(r.id)).map(r => r.id);
+        if (added.length) this.fresh.set(new Set(added));
+      }
+      this.seen = new Set(rows.map(r => r.id));
+      this.history.set(rows);
+    } catch (e) { this.loadError.set(text(e)); }
+  }
   async loadGroups() {
     this.groupsError.set('');
     try { this.groups.set(await api.groups()); } catch (e) { this.groupsError.set(text(e)); }
   }
 
   async startLogin() {
-    this.error.set('');
-    try { this.login.set(await api.startLogin()); this.pollLogin(); } catch (e) { this.fail(e); }
+    try { this.login.set(await api.startLogin()); this.pollLogin(); } catch (e) { this.toasts.show(text(e), 'error'); }
   }
   private pollLogin() {
     clearTimeout(this.loginTimer);
+    if (!this.ticker) this.ticker = setInterval(() => {
+      this.now.set(Date.now());
+      if (!this.loggingIn()) { clearInterval(this.ticker); this.ticker = undefined; }
+    }, 1000);
     this.loginTimer = setTimeout(async () => {
       try {
         const state = await api.loginState();
         this.login.set(state);
-        if (state.step === 'done') { await this.loadAccount(); this.notice.set('เข้าสู่ระบบ LINE แล้ว'); void this.loadGroups(); return; }
+        if (state.step === 'done') {
+          await this.loadAccount();
+          this.login.set({ step: 'idle' });
+          this.toasts.show('เชื่อมต่อบัญชี LINE เรียบร้อยแล้ว');
+          void this.loadGroups();
+          return;
+        }
         if (state.step === 'failed') return;
-      } catch (e) { this.fail(e); }
+      } catch { /* keep polling: the server may be busy */ }
       this.pollLogin();
     }, 1000);
   }
-  async cancelLogin() { await api.cancelLogin().catch(() => undefined); this.login.set({ step: 'idle' }); clearTimeout(this.loginTimer); }
+  async closeLogin() {
+    clearTimeout(this.loginTimer);
+    await api.cancelLogin().catch(() => undefined);
+    this.login.set({ step: 'idle' });
+  }
   async logout() {
     this.confirm.set(null);
-    try { await api.logout(); this.groups.set([]); await this.loadAccount(); this.notice.set('ออกจากระบบ LINE แล้ว'); } catch (e) { this.fail(e); }
+    try {
+      await api.logout(); this.groups.set([]); await this.loadAccount();
+      this.toasts.show('ยกเลิกการเชื่อมต่อบัญชี LINE แล้ว', 'info');
+    } catch (e) { this.toasts.show(text(e), 'error'); }
   }
 
-  edit(s: ScheduleView | 'new') { this.editing.set(s); this.notice.set(''); if (this.loggedIn() && !this.groups().length) void this.loadGroups(); }
+  edit(s: ScheduleView | 'new') {
+    this.confirm.set(null);
+    this.editing.set(s);
+    if (this.loggedIn() && !this.groups().length) void this.loadGroups();
+    window.scrollTo({ top: 0 });
+  }
   async saved(s: ScheduleView) {
     this.editing.set(null);
-    this.notice.set('บันทึกรอบ "' + s.name + '" แล้ว' + (s.nextRun ? ' ส่งครั้งถัดไป ' + formatWhen(s.nextRun) : ''));
+    this.toasts.show('บันทึกรอบการส่ง "' + s.name + '" เรียบร้อยแล้ว');
     await this.loadSchedules();
   }
   async toggle(s: ScheduleView) {
     const { id, updatedAt, nextRun, ...input } = s;
-    try { await api.update(id, { ...input, enabled: !s.enabled }); await this.loadSchedules(); } catch (e) { this.fail(e); }
+    const enabled = !s.enabled;
+    this.schedules.update(list => list?.map(x => (x.id === id ? { ...x, enabled } : x)) ?? null);
+    try {
+      await api.update(id, { ...input, enabled });
+      this.toasts.show((enabled ? 'เปิดใช้งาน' : 'ระงับ') + 'รอบการส่ง "' + s.name + '" แล้ว', 'info');
+    } catch (e) { this.toasts.show(text(e), 'error'); }
+    await this.loadSchedules();
   }
   async sendNow(s: ScheduleView) {
     this.confirm.set(null);
     try {
       const r = await api.sendNow(s.id);
-      this.notice.set('เริ่มส่งรอบ "' + s.name + '" เข้า ' + r.groups + ' กลุ่มแล้ว');
+      this.toasts.show('เริ่มส่งรอบการส่ง "' + s.name + '" ไปยัง ' + r.groups + ' กลุ่มแล้ว');
       await this.refreshSoon();
-    } catch (e) { this.fail(e); }
+    } catch (e) { this.toasts.show(text(e), 'error'); }
   }
   async remove(s: ScheduleView) {
     this.confirm.set(null);
-    try { await api.remove(s.id); this.notice.set('ลบรอบ "' + s.name + '" แล้ว'); await this.loadSchedules(); } catch (e) { this.fail(e); }
+    try { await api.remove(s.id); this.toasts.show('ลบรอบการส่ง "' + s.name + '" แล้ว', 'info'); await this.loadSchedules(); }
+    catch (e) { this.toasts.show(text(e), 'error'); }
   }
   async resend(d: Delivery) {
     this.confirm.set(null);
-    try { await api.resend(d.id); this.notice.set('เริ่มส่งซ้ำเข้า "' + d.groupName + '" แล้ว'); await this.refreshSoon(); } catch (e) { this.fail(e); }
+    try { await api.resend(d.id); this.toasts.show('เริ่มส่งอีกครั้งไปยัง "' + d.groupName + '" แล้ว'); await this.refreshSoon(); }
+    catch (e) { this.toasts.show(text(e), 'error'); }
   }
+  testSent(group: string) { this.toasts.show('ส่งข้อความทดสอบไปยัง "' + group + '" แล้ว'); void this.refreshSoon(); }
   async refreshSoon() { await this.loadHistory(); this.loop(); }
+
   asking(kind: NonNullable<Confirm>['kind'], id: number) { const c = this.confirm(); return c?.kind === kind && c.id === id; }
   ask(kind: NonNullable<Confirm>['kind'], id: number) { this.confirm.set({ kind, id }); }
   toggleOpen(id: number) { this.opened.update(o => (o === id ? null : id)); }
-
-  private fail(e: unknown) { this.error.set(text(e)); }
+  groupNames(s: ScheduleView) { return s.targets.map(t => t.groupName || t.groupId).join(', '); }
 }
-const text = (e: unknown) => (e instanceof ApiError ? e.message : 'ทำรายการไม่สำเร็จ');
+const text = (e: unknown) => (e instanceof ApiError ? e.message : 'ดำเนินการไม่สำเร็จ');

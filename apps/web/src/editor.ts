@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { NgIcon } from '@ng-icons/core';
+import { icons } from './icons';
 import { api, ApiError, Group, ScheduleInput, ScheduleView, Target, week } from './api';
 
 type Draft = Target & { preview: string | null; confirming: boolean; note: string };
@@ -7,6 +9,8 @@ type Draft = Target & { preview: string | null; confirming: boolean; note: strin
 @Component({
   selector: 'app-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [NgIcon],
+  viewProviders: [icons],
   templateUrl: './editor.html',
 })
 export class Editor {
@@ -19,7 +23,7 @@ export class Editor {
   readonly saved = output<ScheduleView>();
   readonly closed = output<void>();
   readonly reloadGroups = output<void>();
-  readonly sent = output<void>();
+  readonly sent = output<string>();
 
   readonly week = week;
   readonly name = signal('');
@@ -47,6 +51,7 @@ export class Editor {
   }
   setDays(days: number[]) { this.days.set(days); }
   hasDay(day: number) { return this.days().includes(day); }
+  togglePreview(i: number) { if (this.targets()[i].preview) this.edit(i, { preview: null }); else void this.preview(i); }
 
   addGroup() {
     const g = this.groups().find(x => x.id === this.pick());
@@ -75,13 +80,13 @@ export class Editor {
 
   async preview(i: number) {
     const t = this.targets()[i];
-    try { this.edit(i, { preview: (await api.preview(t, this.name() || 'ชื่อรอบ', this.time())).text, note: '' }); }
+    try { this.edit(i, { preview: (await api.preview(t, this.name() || 'รอบการส่ง', this.time())).text, note: '' }); }
     catch (e) { this.edit(i, { note: message(e) }); }
   }
   async testSend(i: number) {
     const t = this.targets()[i];
-    this.edit(i, { confirming: false, note: 'กำลังส่ง…' });
-    try { await api.testSend(t, this.name() || 'ส่งทดสอบ'); this.edit(i, { note: 'ส่งแล้ว ดูผลในประวัติการส่งด้านล่าง' }); this.sent.emit(); }
+    this.edit(i, { confirming: false, note: '' });
+    try { await api.testSend(t, this.name() || 'การส่งทดสอบ'); this.sent.emit(t.groupName || t.groupId); }
     catch (e) { this.edit(i, { note: message(e) }); }
   }
 
@@ -99,4 +104,4 @@ export class Editor {
     finally { this.busy.set(false); }
   }
 }
-const message = (e: unknown) => (e instanceof ApiError ? e.message : 'ทำรายการไม่สำเร็จ');
+const message = (e: unknown) => (e instanceof ApiError ? e.message : 'ดำเนินการไม่สำเร็จ');

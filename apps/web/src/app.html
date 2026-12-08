@@ -1,184 +1,310 @@
-<header class="bar">
-  <div class="brand">
-    <h1>LINE ส่งอัตโนมัติ</h1>
-    <p class="muted">ตั้งรอบ วัน และเวลา ระบบส่งข้อความเข้ากลุ่ม LINE ให้เอง (เวลากรุงเทพฯ)</p>
-  </div>
-  <div class="account">
+<app-toasts />
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><ng-icon name="lucideCalendarClock" /></span>
+      <div>
+        <p class="brand-name">ระบบส่งข้อความ LINE</p>
+        <p class="brand-sub">ตามกำหนดเวลา</p>
+      </div>
+    </div>
+
     @if (account(); as a) {
-      @if (a.loggedIn) {
-        <span class="status" data-status="sent">เชื่อมต่อ LINE แล้ว</span>
-        <strong>{{ a.displayName ?? 'บัญชี LINE' }}</strong>
-        @if (asking('logout', 0)) {
-          <span class="confirm">ออกจากระบบ? รอบที่ตั้งไว้จะส่งไม่ได้
-            <button type="button" class="primary" (click)="logout()">ออกจากระบบ</button>
-            <button type="button" class="ghost" (click)="confirm.set(null)">ยกเลิก</button>
-          </span>
-        } @else {
-          <button type="button" class="ghost" (click)="ask('logout', 0)">ออกจากระบบ</button>
+      <div class="account">
+        <div class="account-id">
+          <span class="avatar" [class.off]="!a.loggedIn" aria-hidden="true"><ng-icon name="lucideUserRound" /></span>
+          <div class="account-text">
+            <span class="account-label">บัญชี LINE</span>
+            @if (a.loggedIn) { <strong>{{ a.displayName ?? 'เชื่อมต่อแล้ว' }}</strong> }
+            @else { <span class="account-none">ยังไม่ได้เชื่อมต่อ</span> }
+          </div>
+        </div>
+        @if (a.loggedIn) {
+          @if (asking('logout', 0)) {
+            <div class="confirm" role="group" aria-label="ยืนยันการยกเลิกการเชื่อมต่อ">
+              <span>รอบการส่งทั้งหมดจะหยุดส่งจนกว่าจะเชื่อมต่อใหม่</span>
+              <button type="button" class="btn danger sm" (click)="logout()">ยกเลิกการเชื่อมต่อ</button>
+              <button type="button" class="btn quiet sm" (click)="confirm.set(null)">ไม่ใช่</button>
+            </div>
+          } @else {
+            <button type="button" class="btn quiet sm" (click)="ask('logout', 0)"><ng-icon name="lucideLogOut" />ยกเลิกการเชื่อมต่อ</button>
+          }
+        } @else if (!loggingIn()) {
+          <button type="button" class="btn line sm" (click)="startLogin()"><ng-icon name="simpleLine" />เชื่อมต่อบัญชี LINE</button>
         }
-      } @else if (!loggingIn()) {
-        <span class="status" data-status="failed">ยังไม่ได้เข้าสู่ระบบ LINE</span>
-        <button type="button" class="primary" (click)="startLogin()">เข้าสู่ระบบ LINE</button>
-      }
+      </div>
     }
   </div>
+
+  @if (!editing()) {
+    <nav class="tabs" aria-label="เมนูหลัก">
+      <button type="button" class="tab" [attr.aria-current]="view() === 'rounds' ? 'page' : null" (click)="view.set('rounds')">
+        <ng-icon name="lucideCalendarClock" />รอบการส่ง
+        @if (schedules(); as list) { <span class="count">{{ list.length }}</span> }
+      </button>
+      <button type="button" class="tab" [attr.aria-current]="view() === 'history' ? 'page' : null" (click)="view.set('history')">
+        <ng-icon name="lucideHistory" />ประวัติการส่ง
+        @if (attention()) { <span class="count alert" [attr.aria-label]="attention() + ' รายการต้องตรวจสอบ'">{{ attention() }}</span> }
+      </button>
+    </nav>
+  }
 </header>
 
-<p class="sr-only" aria-live="polite">{{ notice() }}</p>
-@if (error()) {
-  <section class="banner danger" role="alert">
-    <p>{{ error() }}</p>
-    <button type="button" class="ghost" (click)="error.set(''); ngOnInit()">ลองอีกครั้ง</button>
-  </section>
-}
-@if (notice()) {
-  <section class="banner ok"><p>{{ notice() }}</p><button type="button" class="link" (click)="notice.set('')">ปิด</button></section>
-}
+<main class="page">
+  @if (loadError()) {
+    <section class="callout bad" role="alert">
+      <p><strong>ไม่สามารถโหลดข้อมูลได้</strong> {{ loadError() }}</p>
+      <button type="button" class="btn sm" (click)="retryLoad()">ลองอีกครั้ง</button>
+    </section>
+  }
 
-@if (loggingIn() || login().step === 'failed') {
-  <section class="panel login" aria-labelledby="login-title">
-    <h2 id="login-title">เข้าสู่ระบบ LINE</h2>
-    @switch (login().step) {
-      @case ('starting') { <p class="loading" role="status">กำลังขอ QR จาก LINE…</p> }
-      @case ('scan') {
-        @if (login(); as l) { @if (l.step === 'scan') {
-          <div class="login-body">
-            <app-qr [grid]="l.qr" />
-            <ol>
-              <li>เปิดแอป LINE บนมือถือ</li>
-              <li>กดไอคอนสแกน QR แล้วสแกนรูปนี้</li>
-              <li>รอเลข PIN ขึ้นที่หน้านี้ แล้วพิมพ์ในแอป LINE</li>
-            </ol>
-          </div>
-        } }
-      }
-      @case ('pin') {
-        @if (login(); as l) { @if (l.step === 'pin') {
-          <p>พิมพ์เลขนี้ในแอป LINE บนมือถือ</p>
-          <p class="pin" aria-label="PIN">{{ l.pin }}</p>
-        } }
-      }
-      @case ('failed') {
-        @if (login(); as l) { @if (l.step === 'failed') { <p class="danger-text">{{ l.reason }}</p> } }
-      }
-    }
-    <div class="row">
-      @if (login().step === 'failed') {
-        <button type="button" class="primary" (click)="startLogin()">ลองเข้าสู่ระบบอีกครั้ง</button>
-        <button type="button" class="ghost" (click)="login.set({ step: 'idle' })">ปิด</button>
-      } @else {
-        <button type="button" class="ghost" (click)="cancelLogin()">ยกเลิก</button>
-      }
-    </div>
-  </section>
-}
-
-@if (editing() && settings(); as st) {
-  <app-editor [schedule]="editingSchedule()" [groups]="groups()" [groupsError]="groupsError()" [loggedIn]="loggedIn()"
-    [placeholders]="st.placeholders" [defaultMessage]="st.defaultMessage"
-    (saved)="saved($event)" (closed)="editing.set(null)" (reloadGroups)="loadGroups()" (sent)="refreshSoon()" />
-} @else {
-  <section aria-labelledby="schedules-title">
-    <div class="section-head">
-      <h2 id="schedules-title">รอบส่ง</h2>
-      <button type="button" class="primary" (click)="edit('new')">+ เพิ่มรอบ</button>
-    </div>
-    @if (schedules(); as list) {
-      @if (!list.length) {
-        <div class="empty">
-          <p>ยังไม่มีรอบส่ง</p>
-          <button type="button" class="primary" (click)="edit('new')">เพิ่มรอบแรก</button>
-        </div>
-      }
-      <ul class="cards">
-        @for (s of list; track s.id) {
-          <li class="card" [class.off]="!s.enabled">
-            <div class="card-main">
-              <p class="time">{{ s.time }} น.</p>
-              <div>
-                <h3>{{ s.name }}</h3>
-                <p class="muted small">{{ daysLabel(s.days) }} · {{ s.targets.length }} กลุ่ม</p>
-                <p class="small">
-                  @if (s.nextRun) { ครั้งถัดไป {{ formatWhen(s.nextRun) }} } @else { <span class="muted">ปิดไว้ ไม่ส่งอัตโนมัติ</span> }
-                </p>
-              </div>
-              <label class="switch">
-                <input type="checkbox" [checked]="s.enabled" (change)="toggle(s)" [attr.aria-label]="'เปิดใช้งานรอบ ' + s.name" />
-                <span>{{ s.enabled ? 'เปิด' : 'ปิด' }}</span>
-              </label>
-            </div>
-            <p class="groups muted small">{{ s.targets.map(t => t.groupName).join(' · ') }}</p>
-            <div class="row actions">
-              <button type="button" (click)="edit(s)">แก้ไข</button>
-              @if (asking('send', s.id)) {
-                <span class="confirm">ส่งเข้า {{ s.targets.length }} กลุ่มตอนนี้?
-                  <button type="button" class="primary" (click)="sendNow(s)">ส่งเลย</button>
-                  <button type="button" class="ghost" (click)="confirm.set(null)">ยกเลิก</button>
-                </span>
-              } @else {
-                <button type="button" [disabled]="!loggedIn()" (click)="ask('send', s.id)">ส่งตอนนี้</button>
-              }
-              @if (asking('remove', s.id)) {
-                <span class="confirm">ลบรอบนี้? ประวัติการส่งยังอยู่
-                  <button type="button" class="danger" (click)="remove(s)">ลบ</button>
-                  <button type="button" class="ghost" (click)="confirm.set(null)">ยกเลิก</button>
-                </span>
-              } @else {
-                <button type="button" class="link danger-text" (click)="ask('remove', s.id)">ลบ</button>
-              }
-            </div>
+  @if (loggingIn() || login().step === 'failed') {
+    <section class="connect" aria-labelledby="connect-title">
+      <ol class="stepper" aria-label="ขั้นตอนการเชื่อมต่อ">
+        @for (step of ['สแกนคิวอาร์โค้ด', 'ยืนยันรหัส PIN', 'เชื่อมต่อสำเร็จ']; track step; let n = $index) {
+          <li [class.now]="loginStep() === n + 1" [class.done]="loginStep() > n + 1" [attr.aria-current]="loginStep() === n + 1 ? 'step' : null">
+            <span class="step-no">@if (loginStep() > n + 1) { <ng-icon name="lucideCheck" /> } @else { {{ n + 1 }} }</span>
+            <span class="step-label">{{ step }}</span>
           </li>
         }
-      </ul>
-    } @else if (!error()) {
-      <p class="loading" role="status">กำลังโหลดรอบส่ง…</p>
-    }
-  </section>
-}
+      </ol>
 
-<section class="panel" aria-labelledby="history-title">
-  <div class="panel-head">
-    <h2 id="history-title">ประวัติการส่ง</h2>
-    <button type="button" class="ghost" (click)="loadHistory()">รีเฟรช</button>
-  </div>
-  @if (history(); as rows) {
-    @if (!rows.length) {
-      <p class="empty">ยังไม่มีการส่ง ข้อความที่ส่งแล้วจะขึ้นที่นี่</p>
-    } @else {
-      <table>
-        <thead><tr><th scope="col">เวลา</th><th scope="col">รอบ</th><th scope="col">กลุ่ม</th><th scope="col">สถานะ</th><th scope="col"><span class="sr-only">ทำรายการ</span></th></tr></thead>
-        <tbody>
-          @for (d of rows; track d.id) {
-            <tr>
-              <td class="nowrap">{{ formatStamp(d.updatedAt) }}</td>
-              <td>{{ d.scheduleName }}@if (d.trigger === 'manual') { <span class="muted small"> (กดส่งเอง)</span> }</td>
-              <td>{{ d.groupName }}</td>
-              <td>
-                <span class="status" [attr.data-status]="d.status">{{ statusLabel[d.status] }}</span>
-                @if (d.note) { <p class="muted small">{{ d.note }}</p> }
-              </td>
-              <td class="row-actions">
-                <button type="button" class="link" [attr.aria-expanded]="opened() === d.id" (click)="toggleOpen(d.id)">{{ opened() === d.id ? 'ซ่อน' : 'ดูข้อความ' }}</button>
-                @if (d.status === 'failed' || d.status === 'unknown') {
-                  @if (asking('resend', d.id)) {
-                    <span class="confirm">{{ d.status === 'unknown' ? 'อาจซ้ำ ตรวจในกลุ่มแล้ว?' : 'ส่งอีกครั้ง?' }}
-                      <button type="button" class="primary" (click)="resend(d)">ส่ง</button>
-                      <button type="button" class="ghost" (click)="confirm.set(null)">ยกเลิก</button>
-                    </span>
-                  } @else {
-                    <button type="button" class="link" [disabled]="!loggedIn()" (click)="ask('resend', d.id)">ส่งซ้ำ</button>
+      <div class="connect-title">
+        <span class="line-badge" aria-hidden="true"><ng-icon name="simpleLine" /></span>
+        <h2 id="connect-title">เชื่อมต่อบัญชี LINE</h2>
+      </div>
+
+      @switch (login().step) {
+        @case ('starting') {
+          <div class="qr-frame skeleton" aria-hidden="true"></div>
+          <p class="connect-copy muted" role="status">กำลังขอคิวอาร์โค้ดจาก LINE</p>
+        }
+        @case ('scan') {
+          @if (login(); as l) { @if (l.step === 'scan') {
+            <div class="qr-frame" [class.expiring]="(loginLeft() ?? 999) <= 30"><app-qr [grid]="l.qr" /></div>
+            <div class="countdown" [class.expiring]="(loginLeft() ?? 999) <= 30">
+              <span>คิวอาร์โค้ดหมดอายุใน <span class="mono">{{ loginClock() }}</span> นาที</span>
+              <span class="meter" aria-hidden="true"><span [style.transform]="'scaleX(' + (loginLeft() ?? 0) / loginTotal + ')'"></span></span>
+            </div>
+            <div class="connect-copy">
+              <p class="lead">สแกนคิวอาร์โค้ดด้วยแอปพลิเคชัน LINE บนโทรศัพท์มือถือ</p>
+              <p class="muted">เปิด LINE แล้วแตะไอคอนสแกนที่ช่องค้นหา เมื่อสแกนแล้ว ระบบจะแสดงรหัส PIN ที่หน้านี้</p>
+            </div>
+          } }
+        }
+        @case ('pin') {
+          @if (login(); as l) { @if (l.step === 'pin') {
+            <p class="pin" aria-label="รหัส PIN">{{ l.pin }}</p>
+            <div class="countdown" [class.expiring]="(loginLeft() ?? 999) <= 30">
+              <span>รหัส PIN หมดอายุใน <span class="mono">{{ loginClock() }}</span> นาที</span>
+              <span class="meter" aria-hidden="true"><span [style.transform]="'scaleX(' + (loginLeft() ?? 0) / loginTotal + ')'"></span></span>
+            </div>
+            <div class="connect-copy">
+              <p class="lead">กรอกรหัส PIN นี้ในแอปพลิเคชัน LINE</p>
+              <p class="muted">เมื่อยืนยันแล้ว หน้านี้จะเปลี่ยนเป็นสถานะเชื่อมต่อโดยอัตโนมัติ</p>
+            </div>
+          } }
+        }
+        @case ('failed') {
+          @if (login(); as l) { @if (l.step === 'failed') {
+            <p class="callout bad connect-error" role="alert"><ng-icon name="lucideCircleAlert" />{{ l.reason }}</p>
+          } }
+        }
+      }
+
+      <div class="connect-actions">
+        @if (login().step === 'failed') {
+          <button type="button" class="btn" (click)="closeLogin()">ปิด</button>
+          <button type="button" class="btn line" (click)="startLogin()"><ng-icon name="simpleLine" />เริ่มเชื่อมต่อใหม่</button>
+        } @else {
+          <button type="button" class="btn" (click)="closeLogin()">ยกเลิกการเชื่อมต่อ</button>
+        }
+      </div>
+    </section>
+  }
+
+  @if (editing() && settings(); as st) {
+    <app-editor [schedule]="editingSchedule()" [groups]="groups()" [groupsError]="groupsError()" [loggedIn]="loggedIn()"
+      [placeholders]="st.placeholders" [defaultMessage]="st.defaultMessage"
+      (saved)="saved($event)" (closed)="editing.set(null)" (reloadGroups)="loadGroups()" (sent)="testSent($event)" />
+  } @else if (view() === 'rounds') {
+    <section aria-labelledby="rounds-title">
+      <div class="section-head">
+        <div>
+          <h1 id="rounds-title">รอบการส่ง</h1>
+          @if (schedules(); as list) { @if (list.length) {
+            <p class="muted">ทั้งหมด {{ list.length }} รอบ · เปิดใช้งาน {{ activeCount() }} รอบ</p>
+          } }
+        </div>
+        @if (schedules()?.length) { <button type="button" class="btn primary" (click)="edit('new')"><ng-icon name="lucidePlus" />เพิ่มรอบการส่ง</button> }
+      </div>
+
+      @if (schedules(); as list) {
+        @if (!list.length) {
+          <div class="empty">
+            <h2>เริ่มต้นใช้งาน</h2>
+            <ol class="start">
+              <li [class.done]="loggedIn()">
+                <strong>เชื่อมต่อบัญชี LINE</strong>
+                <span>ใช้บัญชีที่เป็นสมาชิกของกลุ่มปลายทาง</span>
+                <div class="start-action">
+                  @if (loggedIn()) { <span class="done-text"><ng-icon name="lucideCheck" />เชื่อมต่อแล้ว</span> }
+                  @else { <button type="button" class="btn line sm" [disabled]="loggingIn()" (click)="startLogin()"><ng-icon name="simpleLine" />เชื่อมต่อบัญชี LINE</button> }
+                </div>
+              </li>
+              <li>
+                <strong>สร้างรอบการส่ง</strong>
+                <span>กำหนดเวลา วันที่ส่ง กลุ่มปลายทาง และข้อความของแต่ละกลุ่ม</span>
+                <div class="start-action">
+                  <button type="button" class="btn primary sm" (click)="edit('new')"><ng-icon name="lucidePlus" />เพิ่มรอบการส่ง</button>
+                </div>
+              </li>
+              <li>
+                <strong>ระบบส่งตามกำหนด</strong>
+                <span>ตรวจสอบผลการส่งของแต่ละกลุ่มได้ที่ประวัติการส่ง</span>
+                <div class="start-action">
+                  <button type="button" class="btn sm" (click)="view.set('history')"><ng-icon name="lucideHistory" />ดูประวัติการส่ง</button>
+                </div>
+              </li>
+            </ol>
+          </div>
+        } @else {
+          <div class="table-wrap">
+            <table class="rounds">
+              <thead>
+                <tr><th scope="col">เวลา</th><th scope="col">รอบการส่ง</th><th scope="col">วันที่ส่ง</th><th scope="col">ส่งครั้งถัดไป</th><th scope="col">ใช้งาน</th><th scope="col"><span class="sr-only">จัดการ</span></th></tr>
+              </thead>
+              <tbody>
+                @for (s of list; track s.id) {
+                  <tr [class.off]="!s.enabled">
+                    <td class="time" data-label="เวลา">{{ s.time }}</td>
+                    <td class="name" data-label="รอบการส่ง">
+                      <strong>{{ s.name }}</strong>
+                      <span class="sub" [title]="groupNames(s)">{{ s.targets.length }} กลุ่ม · {{ groupNames(s) }}</span>
+                    </td>
+                    <td data-label="วันที่ส่ง">
+                      <span class="week" role="img" [attr.aria-label]="daysLabel(s.days)">
+                        @for (w of week; track w.day) { <span class="wk" [class.on]="s.days.includes(w.day)">{{ w.short }}</span> }
+                      </span>
+                    </td>
+                    <td class="next" data-label="ส่งครั้งถัดไป">
+                      @if (s.nextRun) { @let n = formatWhen(s.nextRun); <span>{{ n.day }}</span> <span class="mono">{{ n.time }}</span> }
+                      @else { <span class="muted">ระงับการส่ง</span> }
+                    </td>
+                    <td data-label="ใช้งาน">
+                      <label class="switch">
+                        <input type="checkbox" role="switch" [checked]="s.enabled" (change)="toggle(s)" [attr.aria-label]="'เปิดใช้งานรอบการส่ง ' + s.name" />
+                        <span class="track" aria-hidden="true"></span>
+                      </label>
+                    </td>
+                    <td class="row-actions">
+                      @if (asking('send', s.id)) {
+                        <div class="confirm" role="group" aria-label="ยืนยันการส่ง">
+                          <span>ส่งไปยัง {{ s.targets.length }} กลุ่มขณะนี้</span>
+                          <button type="button" class="btn primary sm" (click)="sendNow(s)">ยืนยันการส่ง</button>
+                          <button type="button" class="btn quiet sm" (click)="confirm.set(null)">ยกเลิก</button>
+                        </div>
+                      } @else if (asking('remove', s.id)) {
+                        <div class="confirm" role="group" aria-label="ยืนยันการลบ">
+                          <span>ลบรอบการส่งนี้ ประวัติการส่งจะยังคงอยู่</span>
+                          <button type="button" class="btn danger sm" (click)="remove(s)">ลบ</button>
+                          <button type="button" class="btn quiet sm" (click)="confirm.set(null)">ยกเลิก</button>
+                        </div>
+                      } @else {
+                        <button type="button" class="btn sm" (click)="edit(s)"><ng-icon name="lucidePencil" />แก้ไข</button>
+                        <button type="button" class="btn sm" [disabled]="!loggedIn()" [title]="loggedIn() ? '' : 'ต้องเชื่อมต่อบัญชี LINE ก่อน'" (click)="ask('send', s.id)"><ng-icon name="lucideSend" />ส่งทันที</button>
+                        <button type="button" class="btn quiet sm icon-only danger-text" (click)="ask('remove', s.id)" [attr.aria-label]="'ลบรอบการส่ง ' + s.name" title="ลบ"><ng-icon name="lucideTrash2" /></button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      } @else if (!loadError()) {
+        <div class="skeleton-rows" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p class="sr-only" role="status">กำลังโหลดรอบการส่ง</p>
+      }
+    </section>
+  } @else {
+    <section aria-labelledby="history-title">
+      <div class="section-head">
+        <div>
+          <h1 id="history-title">ประวัติการส่ง</h1>
+          @if (history(); as rows) { @if (rows.length) {
+            <p class="muted">{{ rows.length }} รายการล่าสุด@if (attention()) { · <span class="warn-text">ต้องตรวจสอบ {{ attention() }} รายการ</span> }</p>
+          } }
+        </div>
+        <button type="button" class="btn" (click)="refreshSoon()">
+          <ng-icon name="lucideRefreshCw" />ปรับปรุงข้อมูล
+        </button>
+      </div>
+
+      @if (history(); as rows) {
+        @if (!rows.length) {
+          <div class="empty compact">
+            <h2>ยังไม่มีการส่ง</h2>
+            <p class="muted">รายการจะแสดงที่นี่เมื่อระบบส่งตามรอบ หรือเมื่อมีการส่งทันทีหรือส่งทดสอบ</p>
+          </div>
+        } @else {
+          <div class="table-wrap">
+            <table class="history">
+              <thead>
+                <tr><th scope="col">วันเวลา</th><th scope="col">รอบการส่ง</th><th scope="col">กลุ่มปลายทาง</th><th scope="col">สถานะ</th><th scope="col"><span class="sr-only">จัดการ</span></th></tr>
+              </thead>
+              <tbody>
+                @for (d of rows; track d.id) {
+                  @let at = formatStamp(d.updatedAt);
+                  <tr [class.fresh]="fresh().has(d.id)" [class.open]="opened() === d.id">
+                    <td class="stamp" data-label="วันเวลา"><span>{{ at.date }}</span> <span class="mono">{{ at.time }}</span></td>
+                    <td data-label="รอบการส่ง">{{ d.scheduleName }}@if (d.trigger === 'manual') { <span class="tag">ส่งด้วยตนเอง</span> }</td>
+                    <td data-label="กลุ่มปลายทาง">{{ d.groupName }}</td>
+                    <td data-label="สถานะ">
+                      <span class="status" [attr.data-status]="d.status">{{ statusLabel[d.status] }}</span>
+                      @if (d.note) { <span class="note">{{ d.note }}</span> }
+                    </td>
+                    <td class="row-actions">
+                      @if (asking('resend', d.id)) {
+                        <div class="confirm" role="group" aria-label="ยืนยันการส่งอีกครั้ง">
+                          <span>{{ d.status === 'unknown' ? 'อาจเป็นการส่งซ้ำ โปรดตรวจสอบในกลุ่มก่อน' : 'ส่งข้อความนี้อีกครั้ง' }}</span>
+                          <button type="button" class="btn primary sm" (click)="resend(d)">ยืนยันการส่ง</button>
+                          <button type="button" class="btn quiet sm" (click)="confirm.set(null)">ยกเลิก</button>
+                        </div>
+                      } @else {
+                        @if (d.status === 'failed' || d.status === 'unknown') {
+                          <button type="button" class="btn sm" [disabled]="!loggedIn()" (click)="ask('resend', d.id)"><ng-icon name="lucideSend" />ส่งอีกครั้ง</button>
+                        }
+                        <button type="button" class="btn quiet sm disclosure" [attr.aria-expanded]="opened() === d.id" (click)="toggleOpen(d.id)">
+                          {{ opened() === d.id ? 'ซ่อนข้อความ' : 'แสดงข้อความ' }}
+                          <ng-icon class="chev" name="lucideChevronDown" />
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                  @if (opened() === d.id) {
+                    <tr class="detail">
+                      <td colspan="5">
+                        <div class="detail-body">
+                          <div class="bubble">{{ d.body }}</div>
+                          <dl class="meta">
+                            <div><dt>รหัสข้อความ LINE</dt><dd class="mono">{{ d.receipt ?? '—' }}</dd></div>
+                            <div><dt>บันทึกเมื่อ</dt><dd><span>{{ formatStamp(d.createdAt).date }}</span> <span class="mono">{{ formatStamp(d.createdAt).time }}</span></dd></div>
+                          </dl>
+                        </div>
+                      </td>
+                    </tr>
                   }
                 }
-              </td>
-            </tr>
-            @if (opened() === d.id) {
-              <tr class="detail"><td colspan="5"><pre class="message">{{ d.body }}</pre></td></tr>
-            }
-          }
-        </tbody>
-      </table>
-    }
-  } @else if (!error()) {
-    <p class="loading" role="status">กำลังโหลดประวัติ…</p>
+              </tbody>
+            </table>
+          </div>
+        }
+      } @else if (!loadError()) {
+        <div class="skeleton-rows" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <p class="sr-only" role="status">กำลังโหลดประวัติการส่ง</p>
+      }
+    </section>
   }
-</section>
+</main>

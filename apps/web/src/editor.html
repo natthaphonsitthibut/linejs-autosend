@@ -1,99 +1,127 @@
-<section class="panel editor" aria-labelledby="editor-title">
-  <div class="panel-head">
-    <h2 id="editor-title">{{ schedule() ? 'แก้ไขรอบ' : 'เพิ่มรอบใหม่' }}</h2>
-    <button type="button" class="ghost" (click)="closed.emit()">ปิด</button>
+<form class="editor" (submit)="$event.preventDefault(); save()" aria-labelledby="editor-title">
+  <div class="editor-head">
+    <nav class="crumbs" aria-label="ตำแหน่ง">
+      <button type="button" class="crumb" (click)="closed.emit()">รอบการส่ง</button>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{{ schedule() ? schedule()!.name : 'เพิ่มรอบการส่ง' }}</span>
+    </nav>
+    <h1 id="editor-title">{{ schedule() ? 'แก้ไขรอบการส่ง' : 'เพิ่มรอบการส่ง' }}</h1>
   </div>
 
-  <form class="editor-form" (submit)="$event.preventDefault(); save()">
-    <div class="row">
-      <label class="field grow">
-        <span>ชื่อรอบ</span>
-        <input type="text" name="name" maxlength="80" required placeholder="เช่น แจ้งเคสรอบเช้า"
+  <div class="editor-grid">
+    <aside class="editor-side">
+      <h2 class="group-title">ข้อมูลรอบการส่ง</h2>
+      <label class="field">
+        <span class="label">ชื่อรอบการส่ง</span>
+        <input type="text" name="name" maxlength="80" required placeholder="เช่น แจ้งเคสประจำวัน รอบเช้า"
           [value]="name()" (input)="name.set($any($event.target).value)" />
       </label>
       <label class="field">
-        <span>เวลา (กรุงเทพฯ)</span>
-        <input type="time" name="time" required [value]="time()" (input)="time.set($any($event.target).value)" />
+        <span class="label">เวลาส่ง</span>
+        <input class="time-input" type="time" name="time" required [value]="time()" (input)="time.set($any($event.target).value)" />
       </label>
-      <label class="switch">
-        <input type="checkbox" name="enabled" [checked]="enabled()" (change)="enabled.set($any($event.target).checked)" />
-        <span>{{ enabled() ? 'เปิดใช้งาน' : 'ปิดไว้' }}</span>
-      </label>
-    </div>
-
-    <fieldset class="field">
-      <legend>วันที่ส่ง</legend>
-      <div class="days">
-        @for (w of week; track w.day) {
-          <label class="day">
-            <input type="checkbox" [checked]="hasDay(w.day)" (change)="toggleDay(w.day)" [attr.aria-label]="w.long" />
-            <span>{{ w.short }}</span>
-          </label>
-        }
-        <span class="quick">
-          <button type="button" class="link" (click)="setDays([1,2,3,4,5])">จ–ศ</button>
+      <fieldset class="field">
+        <legend class="label">วันที่ส่ง</legend>
+        <div class="days">
+          @for (w of week; track w.day) {
+            <label class="day" [title]="'วัน' + w.long">
+              <input type="checkbox" [checked]="hasDay(w.day)" (change)="toggleDay(w.day)" [attr.aria-label]="'วัน' + w.long" />
+              <span>{{ w.short }}</span>
+            </label>
+          }
+        </div>
+        <div class="presets">
+          <button type="button" class="link" (click)="setDays([1,2,3,4,5])">วันทำการ</button>
           <button type="button" class="link" (click)="setDays([0,1,2,3,4,5,6])">ทุกวัน</button>
-        </span>
+        </div>
+      </fieldset>
+      <div class="field inline">
+        <span class="label" id="enabled-label">เปิดใช้งาน</span>
+        <label class="switch">
+          <input type="checkbox" role="switch" name="enabled" aria-labelledby="enabled-label" [checked]="enabled()" (change)="enabled.set($any($event.target).checked)" />
+          <span class="track" aria-hidden="true"></span>
+        </label>
       </div>
-    </fieldset>
 
-    <fieldset class="field">
-      <legend>กลุ่มปลายทางและข้อความ ({{ targets().length }} กลุ่ม)</legend>
+      @if (error()) { <p class="callout bad" role="alert">{{ error() }}</p> }
+      <div class="side-actions">
+        <button type="submit" class="btn primary" [disabled]="busy()">{{ busy() ? 'กำลังบันทึก' : 'บันทึก' }}</button>
+        <button type="button" class="btn quiet" (click)="closed.emit()">ยกเลิก</button>
+      </div>
+    </aside>
+
+    <section class="editor-main" aria-labelledby="targets-title">
+      <div class="targets-head">
+        <h2 class="group-title" id="targets-title">กลุ่มปลายทางและข้อความ <span class="muted">{{ targets().length }} กลุ่ม</span></h2>
+      </div>
+
       @if (!loggedIn()) {
-        <p class="hint">เข้าสู่ระบบ LINE ก่อน จึงจะเลือกกลุ่มได้</p>
+        <p class="callout">ต้องเชื่อมต่อบัญชี LINE ก่อน จึงจะเลือกกลุ่มปลายทางได้</p>
       } @else {
-        <div class="row">
+        <div class="picker">
           <label class="field grow">
-            <span class="sr-only">เลือกกลุ่ม</span>
+            <span class="sr-only">เลือกกลุ่มปลายทาง</span>
             <select name="pick" [value]="pick()" (change)="pick.set($any($event.target).value)">
-              <option value="">— เลือกกลุ่ม LINE ({{ available().length }} กลุ่ม) —</option>
+              <option value="">เลือกกลุ่มปลายทาง ({{ available().length }} กลุ่ม)</option>
               @for (g of available(); track g.id) { <option [value]="g.id">{{ g.name }}</option> }
             </select>
           </label>
-          <button type="button" [disabled]="!pick()" (click)="addGroup()">เพิ่มกลุ่ม</button>
-          <button type="button" class="ghost" [disabled]="!available().length" (click)="addAll()">เพิ่มทุกกลุ่ม</button>
-          <button type="button" class="ghost" (click)="reloadGroups.emit()">โหลดรายชื่อใหม่</button>
+          <button type="button" class="btn" [disabled]="!pick()" (click)="addGroup()"><ng-icon name="lucidePlus" />เพิ่มกลุ่ม</button>
+          <button type="button" class="btn quiet" [disabled]="!available().length" (click)="addAll()">เพิ่มทุกกลุ่ม</button>
+          <button type="button" class="btn quiet icon-only" (click)="reloadGroups.emit()" aria-label="ปรับปรุงรายชื่อกลุ่ม" title="ปรับปรุงรายชื่อกลุ่ม">
+            <ng-icon name="lucideRefreshCw" />
+          </button>
         </div>
-        @if (groupsError()) { <p class="hint danger-text">{{ groupsError() }}</p> }
+        @if (groupsError()) { <p class="callout bad">{{ groupsError() }}</p> }
       }
 
-      @for (t of targets(); track t.groupId; let i = $index) {
-        <article class="target">
-          <div class="panel-head">
-            <h3>{{ t.groupName || t.groupId }}</h3>
-            <button type="button" class="link danger-text" (click)="removeGroup(i)">เอาออก</button>
-          </div>
-          <label class="field">
-            <span class="sr-only">ข้อความถึง {{ t.groupName }}</span>
-            <textarea #area rows="8" maxlength="5000" [value]="t.message" (input)="edit(i, { message: area.value, preview: null })"></textarea>
-          </label>
-          <div class="chips" aria-label="แทรกตัวแปร">
-            @for (p of placeholders(); track p) {
-              <button type="button" class="chip" (click)="insert(i, area, p)">{{ '{' + p + '}' }}</button>
-            }
-          </div>
-          <div class="row actions">
-            <button type="button" class="ghost" (click)="preview(i)">ดูตัวอย่าง</button>
-            @if (targets().length > 1) { <button type="button" class="ghost" (click)="copyToAll(i)">ใช้ข้อความนี้กับทุกกลุ่ม</button> }
-            @if (t.confirming) {
-              <span class="confirm">ส่งข้อความนี้เข้า "{{ t.groupName }}" ตอนนี้?
-                <button type="button" class="primary" (click)="testSend(i)">ส่งเลย</button>
-                <button type="button" class="ghost" (click)="edit(i, { confirming: false })">ยกเลิก</button>
-              </span>
-            } @else {
-              <button type="button" (click)="edit(i, { confirming: true, note: '' })">ส่งทดสอบเข้ากลุ่มนี้</button>
-            }
-          </div>
-          @if (t.note) { <p class="hint" role="status">{{ t.note }}</p> }
-          @if (t.preview) { <pre class="message">{{ t.preview }}</pre> }
-        </article>
+      @if (!targets().length && loggedIn()) {
+        <p class="empty compact muted">ยังไม่มีกลุ่มปลายทาง เลือกกลุ่มจากรายการด้านบน</p>
       }
-    </fieldset>
 
-    @if (error()) { <p class="banner danger" role="alert">{{ error() }}</p> }
-    <div class="row end">
-      <button type="button" class="ghost" (click)="closed.emit()">ยกเลิก</button>
-      <button type="submit" class="primary" [disabled]="busy()">{{ busy() ? 'กำลังบันทึก…' : 'บันทึกรอบ' }}</button>
-    </div>
-  </form>
-</section>
+      <ol class="targets">
+        @for (t of targets(); track t.groupId; let i = $index) {
+          <li class="target">
+            <div class="target-head">
+              <span class="target-no mono">{{ i + 1 }}</span>
+              <h3>{{ t.groupName || t.groupId }}</h3>
+              <button type="button" class="btn quiet sm danger-text" (click)="removeGroup(i)"><ng-icon name="lucideX" />นำออก</button>
+            </div>
+            <label class="field">
+              <span class="sr-only">ข้อความสำหรับ {{ t.groupName }}</span>
+              <textarea #area rows="7" maxlength="5000" [value]="t.message" (input)="edit(i, { message: area.value, preview: null })"></textarea>
+            </label>
+            <div class="tokens">
+              <span class="tokens-label">แทรกข้อมูล</span>
+              @for (p of placeholders(); track p) {
+                <button type="button" class="token" (click)="insert(i, area, p)">{{ p }}</button>
+              }
+              <span class="char-count mono" aria-live="off">{{ t.message.length.toLocaleString('en-US') }}/5,000</span>
+            </div>
+            <div class="target-actions">
+              <button type="button" class="btn sm" [attr.aria-expanded]="!!t.preview" (click)="togglePreview(i)"><ng-icon name="lucideEye" />{{ t.preview ? 'ซ่อนตัวอย่าง' : 'แสดงตัวอย่าง' }}</button>
+              @if (targets().length > 1) { <button type="button" class="btn quiet sm" (click)="copyToAll(i)"><ng-icon name="lucideCopy" />ใช้ข้อความนี้กับทุกกลุ่ม</button> }
+              <span class="spacer"></span>
+              @if (t.confirming) {
+                <div class="confirm" role="group" aria-label="ยืนยันการส่งทดสอบ">
+                  <span>ส่งข้อความนี้ไปยังกลุ่มขณะนี้</span>
+                  <button type="button" class="btn primary sm" (click)="testSend(i)">ยืนยันการส่ง</button>
+                  <button type="button" class="btn quiet sm" (click)="edit(i, { confirming: false })">ยกเลิก</button>
+                </div>
+              } @else {
+                <button type="button" class="btn sm" [disabled]="!loggedIn()" (click)="edit(i, { confirming: true, note: '' })"><ng-icon name="lucideSend" />ส่งทดสอบ</button>
+              }
+            </div>
+            @if (t.note) { <p class="callout bad" role="alert">{{ t.note }}</p> }
+            @if (t.preview) {
+              <div class="preview">
+                <span class="preview-label">ตัวอย่างข้อความที่กลุ่มจะได้รับ</span>
+                <div class="bubble">{{ t.preview }}</div>
+              </div>
+            }
+          </li>
+        }
+      </ol>
+    </section>
+  </div>
+</form>

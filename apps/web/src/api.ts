@@ -16,10 +16,10 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  } catch { throw new ApiError('ติดต่อเซิร์ฟเวอร์ไม่ได้'); }
+  } catch { throw new ApiError('ไม่สามารถติดต่อเซิร์ฟเวอร์ได้'); }
   if (!res.ok) {
     const data = await res.json().catch(() => null) as { message?: unknown } | null;
-    throw new ApiError(typeof data?.message === 'string' ? data.message : 'ทำรายการไม่สำเร็จ (' + res.status + ')');
+    throw new ApiError(typeof data?.message === 'string' ? data.message : 'ดำเนินการไม่สำเร็จ (' + res.status + ')');
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
@@ -52,14 +52,18 @@ export const week = [
 export function daysLabel(days: number[]) {
   const set = new Set(days);
   if (set.size === 7) return 'ทุกวัน';
-  if (set.size === 5 && [1, 2, 3, 4, 5].every(d => set.has(d))) return 'จันทร์–ศุกร์';
-  if (set.size === 2 && set.has(0) && set.has(6)) return 'เสาร์–อาทิตย์';
-  return week.filter(w => set.has(w.day)).map(w => w.short).join(' ');
+  if (set.size === 5 && [1, 2, 3, 4, 5].every(d => set.has(d))) return 'วันจันทร์–วันศุกร์';
+  if (set.size === 2 && set.has(0) && set.has(6)) return 'วันเสาร์–วันอาทิตย์';
+  return week.filter(w => set.has(w.day)).map(w => 'วัน' + w.long).join(' ');
 }
-const when = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const stamp = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-export const formatWhen = (iso: string) => when.format(new Date(iso)) + ' น.';
-export const formatStamp = (iso: string) => stamp.format(new Date(iso));
+const day = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short' });
+const date = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' });
+const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const clockSec = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+/** "พ. 9 ธ.ค." and "08:30" for the next run. */
+export const formatWhen = (iso: string) => ({ day: day.format(new Date(iso)), time: clock.format(new Date(iso)) });
+/** "8 ธ.ค. 69" and "14:37:41" for history rows. */
+export const formatStamp = (iso: string) => ({ date: date.format(new Date(iso)), time: clockSec.format(new Date(iso)) });
 export const statusLabel: Record<Delivery['status'], string> = {
-  sending: 'กำลังส่ง', sent: 'ส่งแล้ว', failed: 'ส่งไม่สำเร็จ', unknown: 'ยังยืนยันไม่ได้',
+  sending: 'กำลังส่ง', sent: 'ส่งสำเร็จ', failed: 'ส่งไม่สำเร็จ', unknown: 'รอตรวจสอบ',
 };
