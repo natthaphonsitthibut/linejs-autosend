@@ -23,7 +23,7 @@ test('connecting LINE: QR with countdown, then PIN, then connected — the panel
 
   await expect(header(page)).toContainText('บัญชีทดสอบ', { timeout: 15_000 });
   await expect(page.getByRole('status').filter({ hasText: 'เชื่อมต่อบัญชี LINE เรียบร้อยแล้ว' })).toBeVisible();
-  await expect(header(page).getByRole('button', { name: 'การเชื่อมต่อปกติ' })).toBeVisible();
+  await expect(header(page).getByRole('button', { name: 'การเชื่อมต่อปกติ', exact: true })).toBeVisible();
 });
 
 test('a cancelled connection does not come back after reload', async ({ page }) => {
