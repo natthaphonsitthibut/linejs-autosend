@@ -4,7 +4,10 @@ Schedule LINE group messages from your own LINE account. Set up rounds with a ti
 
 pnpm monorepo:
 
-- `apps/api`: NestJS. It holds the scheduler, the delivery journal (PostgreSQL via TypeORM) and the LINEJS gateway.
+- `apps/api`: NestJS (ESM). It holds the scheduler, the delivery journal (PostgreSQL via TypeORM) and the LINEJS gateway.
+  - `src/modules/<domain>/` — `line` (account, login, session), `schedule` (rounds, sending, history), `events` (live feed). Each module has four layers, controller → service → gateway / repository, which talk through `port/` (abstract classes); `dto/` (zod request and response schemas) and `model/` (domain types, entities, typed errors) are shared contracts. One use case per service file.
+  - `src/shared/` — config (environment checked by zod at startup), database (TypeORM options, migrations), HTTP (local-only guard, zod pipe, one error filter), change feed.
+  - Imports across folders use `#modules/…` and `#shared/…` (package.json `imports`), never `../`; `pnpm lint` also runs `scripts/check-layers.mjs`.
 - `apps/web`: Angular console.
 
 ## Run it
@@ -62,11 +65,13 @@ A newly added group starts with a case-notice template, which you can edit.
 ## Checks
 
 ```sh
-pnpm check        # lint (ESLint, strict) + format:check (Prettier) + typecheck + tests — also the pre-push hook
-pnpm test         # unit + service tests (in-memory repositories)
-TEST_DATABASE_URL=postgres://… pnpm test   # also the TypeORM repositories against a real, throwaway PostgreSQL
+pnpm check        # lint (ESLint, strict, layer check) + format:check (Prettier) + typecheck + tests — also the pre-push hook
+pnpm test         # unit, service and DTO tests, plus every endpoint over HTTP (in-memory repositories, LINE faked)
+TEST_DATABASE_URL=postgres://… pnpm test   # also the TypeORM repositories and the HTTP suite on a real, throwaway PostgreSQL
 E2E_DATABASE_URL=postgres://… pnpm test:e2e # Playwright journeys against the built app, LINE faked (wipes that database)
 ```
+
+Errors leave the API as `{ "error": { "code", "message" } }` with a stable code and a Thai message.
 
 CI (`.github/workflows/ci.yml`) runs all of the above on every push and pull request, with PostgreSQL 17 as a service.
 
