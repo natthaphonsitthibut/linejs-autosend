@@ -1,0 +1,16 @@
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { LineGateway } from '../port/line';
+
+@Injectable()
+export class AccountService {
+  constructor(private readonly line: LineGateway) {}
+  async status() { return { ...(await this.line.account()), login: this.line.loginState() }; }
+  startLogin() { return this.line.startLogin(); }
+  loginState() { return this.line.loginState(); }
+  cancelLogin() { this.line.cancelLogin(); }
+  logout() { return this.line.logout(); }
+  async groups() {
+    try { return await this.line.groups(); }
+    catch { throw new ServiceUnavailableException('โหลดรายชื่อกลุ่มไม่สำเร็จ ตรวจว่าเข้าสู่ระบบ LINE แล้ว'); }
+  }
+}
