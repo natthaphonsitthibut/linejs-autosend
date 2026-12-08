@@ -43,11 +43,15 @@
           }
         </div>
         <div class="presets">
-          <button type="button" class="link" (click)="setDays([1,2,3,4,5])">วันทำการ</button>
-          <button type="button" class="link" (click)="setDays([0,1,2,3,4,5,6])">ทุกวัน</button>
+          <button type="button" hlmBtn variant="link" size="inline" (click)="setDays([1,2,3,4,5])">
+            วันทำการ
+          </button>
+          <button type="button" hlmBtn variant="link" size="inline" (click)="setDays([0,1,2,3,4,5,6])">
+            ทุกวัน
+          </button>
         </div>
       </fieldset>
-      <div class="field inline">
+      <div class="field flex items-center justify-between">
         <span class="label" id="enabled-label">เปิดใช้งาน</span>
         <label class="switch">
           <input
@@ -66,10 +70,17 @@
       <p class="callout bad" role="alert">{{ error() }}</p>
       }
       <div class="side-actions">
-        <button type="submit" class="btn primary" [disabled]="busy()" [attr.aria-busy]="busy()">
+        <button
+          type="submit"
+          hlmBtn
+          variant="default"
+          class="flex-1"
+          [disabled]="busy()"
+          [attr.aria-busy]="busy()"
+        >
           @if (busy()) { <ng-icon class="spin-always" name="lucideLoaderCircle" /> } บันทึก
         </button>
-        <button type="button" class="btn quiet" (click)="closed.emit()">ยกเลิก</button>
+        <button type="button" hlmBtn variant="ghost" (click)="closed.emit()">ยกเลิก</button>
       </div>
     </aside>
 
@@ -85,7 +96,7 @@
       } @else {
       <div class="picker">
         <app-group-combobox
-          class="grow"
+          class="min-w-0 flex-1 basis-64"
           [groups]="groups()"
           [picked]="pickedIds()"
           (pick)="toggleGroup($event)"
@@ -93,7 +104,8 @@
         />
         <button
           type="button"
-          class="btn icon-only"
+          hlmBtn
+          size="icon"
           [class.spinning]="groupsLoading()"
           [attr.aria-busy]="groupsLoading()"
           (click)="reloadGroups.emit()"
@@ -115,7 +127,7 @@
           <div class="target-head">
             <span class="target-no mono">{{ i + 1 }}</span>
             <h3>{{ t.groupName || t.groupId }}</h3>
-            <button type="button" class="btn quiet sm danger-text" (click)="removeGroup(i)">
+            <button type="button" hlmBtn variant="ghost-destructive" size="sm" (click)="removeGroup(i)">
               <ng-icon name="lucideX" />นำออก
             </button>
           </div>
@@ -141,7 +153,8 @@
           <div class="target-actions">
             <button
               type="button"
-              class="btn sm"
+              hlmBtn
+              size="sm"
               [attr.aria-expanded]="!!t.preview"
               (click)="togglePreview(i)"
             >
@@ -152,7 +165,7 @@
               </span>
             </button>
             @if (targets().length > 1) {
-            <button type="button" class="btn quiet sm" (click)="copyToAll(i)">
+            <button type="button" hlmBtn variant="ghost" size="sm" (click)="copyToAll(i)">
               <ng-icon name="lucideCopy" />ใช้ข้อความนี้กับทุกกลุ่ม
             </button>
             }
@@ -160,15 +173,18 @@
             @if (t.confirming) {
             <div class="confirm" role="group" aria-label="ยืนยันการส่งทดสอบ">
               <span>ส่งข้อความนี้ไปยังกลุ่มขณะนี้</span>
-              <button type="button" class="btn primary sm" (click)="testSend(i)">ยืนยันการส่ง</button>
-              <button type="button" class="btn quiet sm" (click)="edit(i, { confirming: false })">
+              <button type="button" hlmBtn variant="default" size="sm" (click)="testSend(i)">
+                ยืนยันการส่ง
+              </button>
+              <button type="button" hlmBtn variant="ghost" size="sm" (click)="edit(i, { confirming: false })">
                 ยกเลิก
               </button>
             </div>
             } @else {
             <button
               type="button"
-              class="btn sm"
+              hlmBtn
+              size="sm"
               [disabled]="!loggedIn()"
               (click)="edit(i, { confirming: true, note: '' })"
             >
