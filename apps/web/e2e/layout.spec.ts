@@ -108,7 +108,7 @@ test('buttons keep their size when they change state', async ({ page }) => {
   const hide = page.getByRole('button', { name: 'ซ่อนข้อความ' });
   expect((await box(hide)).width, 'show/hide message keeps its width').toBe(closed.width);
 
-  const session = header(page).getByRole('button', { name: 'การเชื่อมต่อปกติ' });
+  const session = header(page).getByRole('button', { name: 'การเชื่อมต่อปกติ', exact: true });
   const s1 = await box(session);
   await session.click();
   expect((await box(session)).width, 'session check keeps its width').toBe(s1.width);

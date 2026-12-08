@@ -1,7 +1,9 @@
 import { connect, dropSession, expect, header, restoreSession, test } from './support/app';
 import type { Page } from '@playwright/test';
 
-const check = (page: Page, label: string) => header(page).getByRole('button', { name: label }).click();
+// Exact names: while the label swaps, the old one is still read for a moment (both texts at once).
+const state = (page: Page, label: string) => header(page).getByRole('button', { name: label, exact: true });
+const check = (page: Page, label: string) => state(page, label).click();
 const sessions = (page: Page) => page.getByRole('table', { name: 'ประวัติการเชื่อมต่อบัญชี LINE' });
 const rows = (page: Page) =>
   sessions(page)
@@ -22,7 +24,7 @@ test('a dropped session shows when and why; reconnecting clears it; the history 
   await check(page, 'การเชื่อมต่อปกติ');
   const alert = page.getByRole('alert').filter({ hasText: 'หลุดเมื่อ' });
   await expect(alert).toContainText(/หลุดเมื่อ \d\d:\d\d น\. · สาเหตุ: ถูกออกจากระบบจากแอป LINE/);
-  await expect(header(page).getByRole('button', { name: 'การเชื่อมต่อหลุด' })).toBeVisible();
+  await expect(state(page, 'การเชื่อมต่อหลุด')).toBeVisible();
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).first()).toContainText('การเชื่อมต่อหลุด');
   await expect(rows(page).first()).toContainText('ถูกออกจากระบบจากแอป LINE');
@@ -30,7 +32,7 @@ test('a dropped session shows when and why; reconnecting clears it; the history 
 
   restoreSession();
   await alert.getByRole('button', { name: 'เชื่อมต่อใหม่' }).click();
-  await expect(header(page).getByRole('button', { name: 'การเชื่อมต่อปกติ' })).toBeVisible({ timeout: 15_000 });
+  await expect(state(page, 'การเชื่อมต่อปกติ')).toBeVisible({ timeout: 15_000 });
   await expect(alert).toBeHidden();
   await expect(rows(page)).toHaveCount(3);
   await expect(rows(page).first()).toContainText('เชื่อมต่อสำเร็จ');
@@ -41,14 +43,14 @@ test('a network blip while checking is not a drop', async ({ page }) => {
   await connect(page);
   dropSession('network');
   await check(page, 'การเชื่อมต่อปกติ');
-  await expect(header(page).getByRole('button', { name: 'ตรวจสอบไม่ได้ชั่วคราว' })).toBeVisible();
+  await expect(state(page, 'ตรวจสอบไม่ได้ชั่วคราว')).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: 'หลุดเมื่อ' })).toBeHidden();
   await openHistory(page);
   await expect(rows(page)).toHaveCount(1);
 
   restoreSession();
   await check(page, 'ตรวจสอบไม่ได้ชั่วคราว');
-  await expect(header(page).getByRole('button', { name: 'การเชื่อมต่อปกติ' })).toBeVisible();
+  await expect(state(page, 'การเชื่อมต่อปกติ')).toBeVisible();
   await expect(rows(page)).toHaveCount(1);
 });
 
