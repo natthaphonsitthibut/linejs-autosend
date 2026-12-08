@@ -36,6 +36,7 @@ import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmSwitch } from '@spartan-ng/helm/switch';
+import { HlmTableImports } from '@spartan-ng/helm/table';
 import { Editor } from './editor';
 import { icons } from './icons';
 import { Qr } from './qr';
@@ -55,7 +56,19 @@ const sessionToast: Record<SessionState['state'], [string, 'ok' | 'info' | 'erro
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Editor, Qr, ToastHost, NgIcon, HlmButton, HlmSwitch, HlmAlert, HlmBadge, HlmCard, HlmSkeleton],
+  imports: [
+    Editor,
+    Qr,
+    ToastHost,
+    NgIcon,
+    HlmButton,
+    HlmSwitch,
+    HlmAlert,
+    HlmBadge,
+    HlmCard,
+    HlmSkeleton,
+    HlmTableImports,
+  ],
   viewProviders: [icons],
   templateUrl: './app.html',
 })
