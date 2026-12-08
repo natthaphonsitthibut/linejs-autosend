@@ -12,7 +12,28 @@
     "noImplicitOverride": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
-    "noPropertyAccessFromIndexSignature": true
+    "noPropertyAccessFromIndexSignature": true,
+    "paths": {
+      "@spartan-ng/helm/button": ["./src/shared/ui/button/src/index.ts"],
+      "@spartan-ng/helm/utils": ["./src/shared/ui/utils/src/index.ts"],
+      "@spartan-ng/helm/input": ["./src/shared/ui/input/src/index.ts"],
+      "@spartan-ng/helm/textarea": ["./src/shared/ui/textarea/src/index.ts"],
+      "@spartan-ng/helm/label": ["./src/shared/ui/label/src/index.ts"],
+      "@spartan-ng/helm/switch": ["./src/shared/ui/switch/src/index.ts"],
+      "@spartan-ng/helm/tabs": ["./src/shared/ui/tabs/src/index.ts"],
+      "@spartan-ng/helm/popover": ["./src/shared/ui/popover/src/index.ts"],
+      "@spartan-ng/helm/command": ["./src/shared/ui/command/src/index.ts"],
+      "@spartan-ng/helm/input-group": ["./src/shared/ui/input-group/src/index.ts"],
+      "@spartan-ng/helm/dialog": ["./src/shared/ui/dialog/src/index.ts"],
+      "@spartan-ng/helm/skeleton": ["./src/shared/ui/skeleton/src/index.ts"],
+      "@spartan-ng/helm/badge": ["./src/shared/ui/badge/src/index.ts"],
+      "@spartan-ng/helm/table": ["./src/shared/ui/table/src/index.ts"],
+      "@spartan-ng/helm/alert": ["./src/shared/ui/alert/src/index.ts"],
+      "@spartan-ng/helm/toggle-group": ["./src/shared/ui/toggle-group/src/index.ts"],
+      "@spartan-ng/helm/toggle": ["./src/shared/ui/toggle/src/index.ts"],
+      "@spartan-ng/helm/separator": ["./src/shared/ui/separator/src/index.ts"],
+      "@spartan-ng/helm/card": ["./src/shared/ui/card/src/index.ts"]
+    }
   },
   "angularCompilerOptions": {
     "strictTemplates": true

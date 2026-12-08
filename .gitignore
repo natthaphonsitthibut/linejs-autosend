@@ -14,3 +14,6 @@ runtime/
 # Playwright
 playwright-report
 test-results
+
+# spartan CLI (Nx generators) cache
+.nx/
