@@ -22,9 +22,9 @@ Migrations run on start. To run them by hand: `pnpm migration:run` or `pnpm migr
 
 Then, in the console:
 
-1. **Log in to LINE.** Scan the QR with the LINE app on your phone, then type the PIN the page shows. The session is saved to `apps/api/runtime/line-session.json` with `0600` permissions and is never committed.
+1. **Connect LINE** ("เชื่อมต่อบัญชี LINE"). Scan the QR with the LINE app on your phone, then type the PIN the page shows. The QR and PIN expire after 3 minutes; the page counts down. The session is saved to `apps/api/runtime/line-session.json` with `0600` permissions and is never committed.
 2. **Add a round.** Give it a name, a time (Bangkok), the days it runs, and its groups. Each group gets its own message.
-3. **Test it.** Use "ส่งทดสอบเข้ากลุ่มนี้" in the editor, or "ส่งตอนนี้" on a round. Each asks for confirmation first.
+3. **Test it.** Use "ส่งทดสอบ" on a group in the editor, or "ส่งทันที" on a round. Each asks for confirmation first.
 
 To try the console without LINE, set `LINE_FAKE=1` in `.env`. Login, groups and sends are then simulated.
 
@@ -53,7 +53,7 @@ A newly added group starts with a case-notice template, which you can edit.
   | Status | Meaning | Sent again? |
   |---|---|---|
   | `sent` | LINE returned a message ID for that group | no |
-  | `failed` | stopped before the send command ran | yes, on the next attempt or with "ส่งซ้ำ" |
+  | `failed` | stopped before the send command ran | yes, on the next attempt or with "ส่งอีกครั้ง" |
   | `unknown` | the send may have reached LINE (timeout, unreadable receipt, crash) | only by hand, after checking the group |
 
 - **Pacing.** LINEJS CLI calls run one at a time, with a 1.2 s gap between groups.
