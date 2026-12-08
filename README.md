@@ -8,7 +8,9 @@ pnpm monorepo:
   - `src/modules/<domain>/` — `line` (account, login, session), `schedule` (rounds, sending, history), `events` (live feed). Each module has four layers, controller → service → gateway / repository, which talk through `port/` (abstract classes); `dto/` (zod request and response schemas) and `model/` (domain types, entities, typed errors) are shared contracts. One use case per service file.
   - `src/shared/` — config (environment checked by zod at startup), database (TypeORM options, migrations), HTTP (local-only guard, zod pipe, one error filter), change feed.
   - Imports across folders use `#modules/…` and `#shared/…` (package.json `imports`), never `../`; `pnpm lint` also runs `scripts/check-layers.mjs`.
-- `apps/web`: Angular console.
+- `apps/web`: Angular console (signals, zoneless) styled with Tailwind CSS v4 and spartan-ng.
+  - `src/shared/ui/` — spartan helm components generated into the repo and restyled to the console's look (`ng g @spartan-ng/cli:ui <name>` from `apps/web`; spartan's CLI runs `npm install`, so delete any `package-lock.json` it leaves and run `pnpm install`).
+  - `src/styles.css` — Tailwind entry, design tokens (spartan names mapped onto the console palette), and the screen-specific styles spartan has no component for, kept in `@layer components` so utilities win.
 
 ## Run it
 
