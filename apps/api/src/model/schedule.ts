@@ -1,3 +1,5 @@
+import { InvalidSchedule } from './schedule.errors';
+
 export interface Target {
   groupId: string;
   groupName: string;
@@ -16,8 +18,6 @@ export type ScheduleView = Schedule & { nextRun: string | null };
 export const limits = { name: 80, message: 5000, targets: 50 } as const;
 /** Minutes after the set time in which a missed round (server asleep or restarting) still goes out. */
 export const graceMinutes = 15;
-
-export class InvalidSchedule extends Error {}
 
 const groupId = /^c[0-9a-f]{32}$/;
 export function isGroupId(value: unknown): value is string {

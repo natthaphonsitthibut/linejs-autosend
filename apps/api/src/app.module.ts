@@ -1,9 +1,8 @@
 import { Module, OnApplicationShutdown } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AccountController } from './controller/account';
-import { LocalOnlyGuard } from './controller/local-only.guard';
 import { EventsController } from './controller/events';
 import { SchedulesController } from './controller/schedules';
 import { databaseOptions } from './database/options';
@@ -12,6 +11,8 @@ import { LineGateway } from './port/line';
 import { DeliveryJournal, ScheduleRepository } from './port/store';
 import { TypeOrmDeliveries, TypeOrmSchedules } from './repository/typeorm-store';
 import { lineGateway } from './runtime';
+import { DomainErrorFilter } from './shared/http/domain-error.filter';
+import { LocalOnlyGuard } from './shared/http/local-only.guard';
 import { AccountService } from './service/account';
 import { DispatchService } from './service/dispatch';
 import { Events } from './service/events';
@@ -32,6 +33,7 @@ class StopLogin implements OnApplicationShutdown {
   providers: [
     // Every route answers only this machine (see LocalOnlyGuard).
     { provide: APP_GUARD, useClass: LocalOnlyGuard },
+    { provide: APP_FILTER, useClass: DomainErrorFilter },
     {
       provide: ScheduleRepository,
       useFactory: (db: DataSource) => new TypeOrmSchedules(db),

@@ -1,4 +1,5 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { GroupsUnavailable } from '../model/line.errors';
 import { LineGateway } from '../port/line';
 import { Events } from './events';
 import { SessionMonitor } from './session';
@@ -37,7 +38,7 @@ export class AccountService {
     try {
       return await this.line.groups();
     } catch {
-      throw new ServiceUnavailableException('ไม่สามารถดึงรายชื่อกลุ่มได้ โปรดตรวจสอบการเชื่อมต่อบัญชี LINE');
+      throw new GroupsUnavailable();
     }
   }
 }

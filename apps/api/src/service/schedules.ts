@@ -1,9 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Delivery } from '../model/delivery';
 import {
   bangkokParts,
   defaultMessage,
-  InvalidSchedule,
   isGroupId,
   nextRun,
   placeholders,
@@ -14,6 +13,12 @@ import {
   Target,
   ticket,
 } from '../model/schedule';
+import {
+  DeliveryNotFound,
+  DeliveryNotResendable,
+  InvalidMessage,
+  ScheduleNotFound,
+} from '../model/schedule.errors';
 import { DeliveryJournal, ScheduleRepository } from '../port/store';
 import { DispatchService } from './dispatch';
 import { Events } from './events';
@@ -35,25 +40,25 @@ export class ScheduleService {
     return (await this.schedules.list()).map((s) => this.view(s, now));
   }
   async create(body: unknown) {
-    const saved = await this.schedules.create(this.read(body));
+    const saved = await this.schedules.create(readSchedule(body));
     this.events.emit('schedules');
     return this.view(saved, new Date());
   }
   async update(id: number, body: unknown) {
-    const saved = await this.schedules.update(id, this.read(body));
-    if (!saved) throw new NotFoundException('ไม่พบรอบการส่งที่ระบุ');
+    const saved = await this.schedules.update(id, readSchedule(body));
+    if (!saved) throw new ScheduleNotFound();
     this.events.emit('schedules');
     return this.view(saved, new Date());
   }
   async remove(id: number) {
-    if (!(await this.schedules.remove(id))) throw new NotFoundException('ไม่พบรอบการส่งที่ระบุ');
+    if (!(await this.schedules.remove(id))) throw new ScheduleNotFound();
     this.events.emit('schedules');
   }
 
   /** Sends a saved round to all its groups right now, outside its schedule. */
   async sendNow(id: number) {
     const s = await this.schedules.get(id);
-    if (!s) throw new NotFoundException('ไม่พบรอบการส่งที่ระบุ');
+    if (!s) throw new ScheduleNotFound();
     const { date, time } = bangkokParts(new Date());
     return {
       groups: (
@@ -91,9 +96,8 @@ export class ScheduleService {
   /** Sends a past delivery's exact text again; the console asks the owner to confirm first. */
   async resend(id: number) {
     const d = await this.journal.get(id);
-    if (!d) throw new NotFoundException('ไม่พบรายการส่งที่ระบุ');
-    if (d.status === 'sent' || d.status === 'sending')
-      throw new BadRequestException('รายการนี้ส่งสำเร็จแล้วหรืออยู่ระหว่างการส่ง');
+    if (!d) throw new DeliveryNotFound();
+    if (d.status === 'sent' || d.status === 'sending') throw new DeliveryNotResendable();
     return {
       groups: (await this.dispatch.deliver([{ ...d, runKey: manualKey(`r${id}`), trigger: 'manual' }]))
         .claimed,
@@ -122,14 +126,6 @@ export class ScheduleService {
     };
   }
 
-  private read(body: unknown) {
-    try {
-      return readSchedule(body);
-    } catch (error) {
-      if (error instanceof InvalidSchedule) throw new BadRequestException(error.message);
-      throw error;
-    }
-  }
   private view(s: Schedule, now: Date): ScheduleView {
     return { ...s, nextRun: nextRun(s, now)?.toISOString() ?? null };
   }
@@ -138,9 +134,9 @@ export class ScheduleService {
 function readTest(body: unknown): Target {
   const b = (body ?? {}) as Record<string, unknown>;
   const message = typeof b.message === 'string' ? b.message : '';
-  if (!isGroupId(b.groupId)) throw new BadRequestException('กรุณาเลือกกลุ่มปลายทาง');
+  if (!isGroupId(b.groupId)) throw new InvalidMessage('กรุณาเลือกกลุ่มปลายทาง');
   if (!message.trim() || message.length > 5000)
-    throw new BadRequestException('กรุณาระบุข้อความ ความยาวไม่เกิน 5,000 ตัวอักษร');
+    throw new InvalidMessage('กรุณาระบุข้อความ ความยาวไม่เกิน 5,000 ตัวอักษร');
   return {
     groupId: b.groupId,
     groupName: typeof b.groupName === 'string' ? b.groupName.slice(0, 200) : '',

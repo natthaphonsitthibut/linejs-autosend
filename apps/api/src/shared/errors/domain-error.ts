@@ -1,0 +1,16 @@
+export type DomainErrorKind = 'bad_request' | 'forbidden' | 'not_found' | 'conflict' | 'unavailable';
+
+/**
+ * A typed error thrown by services, gateways and guards: a stable machine code and a Thai message for the owner.
+ * DomainErrorFilter maps the kind to an HTTP status; nothing else in the app speaks HTTP errors.
+ */
+export abstract class DomainError extends Error {
+  abstract readonly kind: DomainErrorKind;
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = new.target.name;
+  }
+}
