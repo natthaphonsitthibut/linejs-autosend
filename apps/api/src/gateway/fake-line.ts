@@ -14,13 +14,17 @@ export class FakeLineGateway extends LineGateway {
   startLogin(): LoginState {
     if (['starting', 'scan', 'pin'].includes(this.state.step)) return this.state;
     this.state = { step: 'starting' };
+    const expiresAt = new Date(Date.now() + 180_000).toISOString();
     const grid = Array.from({ length: 25 }, (_, y) => Array.from({ length: 25 }, (_, x) => ((x * 7 + y * 13) % 5 === 0) || ((x < 7 || x > 17) && (y < 7 || y > 17))));
-    this.later(1, () => { this.state = { step: 'scan', qr: grid, url: 'https://line.me/R/au/lgn/sq/fake' }; });
-    this.later(3, () => { this.state = { step: 'pin', pin: '123456' }; });
+    this.later(1, () => { this.state = { step: 'scan', qr: grid, url: 'https://line.me/R/au/lgn/sq/fake', expiresAt }; });
+    this.later(3, () => { this.state = { step: 'pin', pin: '123456', expiresAt }; });
     this.later(5, () => { this.name = 'บัญชีทดสอบ'; this.state = { step: 'done', displayName: this.name }; });
     return this.state;
   }
-  cancelLogin() { this.timers.forEach(clearTimeout); this.state = { step: 'failed', reason: 'ยกเลิกแล้ว' }; }
+  cancelLogin() {
+    this.timers.forEach(clearTimeout);
+    this.state = ['starting', 'scan', 'pin'].includes(this.state.step) ? { step: 'failed', reason: 'ยกเลิกการเชื่อมต่อแล้ว' } : { step: 'idle' };
+  }
   async logout() { this.name = null; this.state = { step: 'idle' }; }
   async groups(): Promise<Group[]> {
     if (!this.name) throw new Error('not logged in');

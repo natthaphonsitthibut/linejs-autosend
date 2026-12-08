@@ -3,8 +3,8 @@ export type Group = { id: string; name: string };
 export type LoginState =
   | { step: 'idle' }
   | { step: 'starting' }
-  | { step: 'scan'; qr: boolean[][]; url: string }
-  | { step: 'pin'; pin: string }
+  | { step: 'scan'; qr: boolean[][]; url: string; expiresAt: string }
+  | { step: 'pin'; pin: string; expiresAt: string }
   | { step: 'done'; displayName: string | null }
   | { step: 'failed'; reason: string };
 

@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
-const { LinejsGateway, readLoginOutput } = require('../dist/gateway/linejs.js');
+const { LinejsGateway, readLoginOutput, loginFailure } = require('../dist/gateway/linejs.js');
 const { BeforeSendError } = require('../dist/port/line.js');
 const { isLocal } = require('../dist/controller/local-only.guard.js');
 const { group } = require('./support.cjs');
@@ -52,14 +52,32 @@ test('login moves scan → pin → done and keeps no session output', async () =
   child.stderr.write(qrText);
   await tick();
   assert.equal(g.loginState().step, 'scan');
+  const expires = Date.parse(g.loginState().expiresAt) - Date.now();
+  assert.ok(expires > 170_000 && expires <= 180_000, 'QR deadline is about 3 minutes away');
   child.stderr.write('Enter this PIN in the LINE app:\n  654321\n');
   await tick();
-  assert.deepEqual(g.loginState(), { step: 'pin', pin: '654321' });
+  assert.equal(g.loginState().step, 'pin');
+  assert.equal(g.loginState().pin, '654321');
   child.stdout.write(JSON.stringify({ ok: true, saved: true, account: { displayName: 'Owner' } }));
   await tick();
   child.emit('close', 0);
   await tick();
   assert.deepEqual(g.loginState(), { step: 'done', displayName: 'Owner' });
+});
+
+test('a failed login shows the CLI reason without URLs or tokens', async () => {
+  const err = '{"error":{"code":"AUTH_FAILED","message":"LINE authentication failed: rejected https://line.me/x?t=abc token ' + 'A'.repeat(40) + '"}}\n';
+  assert.equal(loginFailure(qrText + err), 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ (AUTH_FAILED: LINE authentication failed: rejected [url] token […])');
+  assert.equal(loginFailure('garbage'), 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ โปรดลองอีกครั้ง');
+  const child = fakeChild();
+  const g = new LinejsGateway(cli({}).invoke, () => child);
+  g.startLogin();
+  await tick();
+  child.stderr.write('{"error":{"code":"TIMEOUT","message":"Request timed out"}}\n');
+  await tick();
+  child.emit('close', 1);
+  await tick();
+  assert.deepEqual(g.loginState(), { step: 'failed', reason: 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ (TIMEOUT: Request timed out)' });
 });
 
 test('a cancelled or failed login reports failure', async () => {
@@ -70,6 +88,8 @@ test('a cancelled or failed login reports failure', async () => {
   g.cancelLogin();
   await tick();
   assert.equal(g.loginState().step, 'failed');
+  g.cancelLogin(); // closing the message clears it for good
+  assert.equal(g.loginState().step, 'idle');
 });
 
 test('groups lists only group chats, sorted by name', async () => {

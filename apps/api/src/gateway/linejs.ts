@@ -61,14 +61,24 @@ function qrGrid(rows: string[]): boolean[][] | undefined {
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }
-function errorCode(output: string): string | null {
-  try { const code = record(record(JSON.parse(output)).error).code; return typeof code === 'string' ? code : null; }
-  catch { return null; }
+/**
+ * The CLI prints failures to stderr as one JSON line: {"error":{"code","message"}}. Returns a reason fit for the
+ * owner's screen, with URLs and anything token-like removed (the QR URL and tokens are session data).
+ */
+export function loginFailure(stderr: string): string {
+  const line = stderr.split('\n').reverse().find(l => l.trim().startsWith('{"error"'));
+  const error = record(record(line ? safeJson(line.trim()) : null).error);
+  const code = typeof error.code === 'string' ? error.code : null;
+  const message = typeof error.message === 'string'
+    ? error.message.replace(/https?:\/\/\S+/g, '[url]').replace(/[A-Za-z0-9+/=_.-]{32,}/g, '[…]').slice(0, 300)
+    : '';
+  if (!code) return 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ โปรดลองอีกครั้ง';
+  return 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ (' + code + (message ? ': ' + message : '') + ')';
 }
 
 export class LinejsGateway extends LineGateway {
   private queue: Promise<unknown> = Promise.resolve();
-  private login: { state: LoginState; child?: ChildProcess; timer?: NodeJS.Timeout } = { state: { step: 'idle' } };
+  private login: { state: LoginState; child?: ChildProcess; timer?: NodeJS.Timeout; expiresAt?: string } = { state: { step: 'idle' } };
 
   constructor(private readonly invoke: Invoke, private readonly spawnCli: Spawn, private readonly loginTimeoutMs = 180_000) {
     super();
@@ -100,12 +110,15 @@ export class LinejsGateway extends LineGateway {
     void this.serial(() => new Promise<void>(done => {
       const child = this.spawnCli(['auth', 'login', '--qr-format', 'ascii', '--force']);
       this.login.child = child;
-      this.login.timer = setTimeout(() => this.stopLogin('หมดเวลา กรุณาเริ่มเข้าสู่ระบบใหม่'), this.loginTimeoutMs);
+      // The console counts down to this; the login is stopped when it passes.
+      this.login.expiresAt = new Date(Date.now() + this.loginTimeoutMs).toISOString();
+      this.login.timer = setTimeout(() => this.stopLogin('คิวอาร์โค้ดหมดอายุ โปรดเริ่มเชื่อมต่อใหม่อีกครั้ง'), this.loginTimeoutMs);
       child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
         stderr = (stderr + chunk).slice(-200_000);
         const seen = readLoginOutput(stderr);
-        if (seen.pin) this.login.state = { step: 'pin', pin: seen.pin };
-        else if (seen.qr && seen.url) this.login.state = { step: 'scan', qr: seen.qr, url: seen.url };
+        const expiresAt = this.login.expiresAt!;
+        if (seen.pin) this.login.state = { step: 'pin', pin: seen.pin, expiresAt };
+        else if (seen.qr && seen.url) this.login.state = { step: 'scan', qr: seen.qr, url: seen.url, expiresAt };
       });
       child.stdout?.setEncoding('utf8').on('data', (chunk: string) => { stdout = (stdout + chunk).slice(-200_000); });
       child.on('close', code => {
@@ -115,19 +128,22 @@ export class LinejsGateway extends LineGateway {
             const account = record(record(safeJson(stdout)).account);
             this.login.state = { step: 'done', displayName: typeof account.displayName === 'string' ? account.displayName : null };
           } else {
-            const code = errorCode(stdout);
-            this.login.state = { step: 'failed', reason: code === 'AUTH_FAILED' || !code ? 'เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง' : 'เข้าสู่ระบบไม่สำเร็จ (' + code + ')' };
+            this.login.state = { step: 'failed', reason: loginFailure(stderr) };
           }
         }
         this.login.child = undefined;
         done();
       });
-      child.on('error', () => this.stopLogin('เปิดตัวเชื่อมต่อ LINE ไม่สำเร็จ'));
+      child.on('error', () => this.stopLogin('ไม่สามารถเริ่มการเชื่อมต่อ LINE ได้'));
     }));
     return this.login.state;
   }
 
-  cancelLogin() { this.stopLogin('ยกเลิกแล้ว'); }
+  /** Stops a login in progress, or clears a finished one so the console stops showing it. */
+  cancelLogin() {
+    if (this.login.child) this.stopLogin('ยกเลิกการเชื่อมต่อแล้ว');
+    else this.login = { state: { step: 'idle' } };
+  }
   private stopLogin(reason: string) {
     clearTimeout(this.login.timer);
     if (this.login.child) {
@@ -168,7 +184,7 @@ export class LinejsGateway extends LineGateway {
     return message.id;
   }
 
-  shutdown() { this.stopLogin('ปิดระบบ'); }
+  shutdown() { this.stopLogin('ระบบปิดการทำงาน'); }
 }
 function safeJson(text: string): unknown {
   try { return JSON.parse(text); } catch { return null; }
