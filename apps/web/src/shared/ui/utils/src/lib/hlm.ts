@@ -24,6 +24,7 @@ const twMerge = extendTailwindMerge({
             'inset-strong',
             'thumb',
             'card',
+            'pop',
           ],
         },
       ],
