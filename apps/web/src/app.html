@@ -305,16 +305,11 @@
               <span class="mono">{{ n.time }}</span> } @else { <span class="muted">ระงับการส่ง</span> }
             </td>
             <td data-label="ใช้งาน">
-              <label class="switch">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  [checked]="s.enabled"
-                  (change)="toggle(s)"
-                  [attr.aria-label]="'เปิดใช้งานรอบการส่ง ' + s.name"
-                />
-                <span class="track" aria-hidden="true"></span>
-              </label>
+              <hlm-switch
+                [checked]="s.enabled"
+                (checkedChange)="toggle(s)"
+                [aria-label]="'เปิดใช้งานรอบการส่ง ' + s.name"
+              />
             </td>
             <td class="row-actions">
               @if (asking('send', s.id)) {

@@ -31,17 +31,24 @@
       </div>
       <fieldset class="field">
         <legend hlmLabel>วันที่ส่ง</legend>
-        <div class="days">
+        <div
+          hlmToggleGroup
+          type="multiple"
+          nullable
+          class="grid w-full grid-cols-7 gap-1"
+          [value]="days()"
+          (valueChange)="setDays($any($event))"
+        >
           @for (w of week; track w.day) {
-          <label class="day" [title]="'วัน' + w.long">
-            <input
-              type="checkbox"
-              [checked]="hasDay(w.day)"
-              (change)="toggleDay(w.day)"
-              [attr.aria-label]="'วัน' + w.long"
-            />
-            <span>{{ w.short }}</span>
-          </label>
+          <button
+            type="button"
+            hlmToggleGroupItem
+            [value]="w.day"
+            [aria-label]="'วัน' + w.long"
+            [title]="'วัน' + w.long"
+          >
+            {{ w.short }}
+          </button>
           }
         </div>
         <div class="presets">
@@ -55,17 +62,11 @@
       </fieldset>
       <div class="field flex items-center justify-between">
         <span hlmLabel id="enabled-label">เปิดใช้งาน</span>
-        <label class="switch">
-          <input
-            type="checkbox"
-            role="switch"
-            name="enabled"
-            aria-labelledby="enabled-label"
-            [checked]="enabled()"
-            (change)="enabled.set($any($event.target).checked)"
-          />
-          <span class="track" aria-hidden="true"></span>
-        </label>
+        <hlm-switch
+          aria-labelledby="enabled-label"
+          [checked]="enabled()"
+          (checkedChange)="enabled.set($event)"
+        />
       </div>
 
       @if (error()) {
