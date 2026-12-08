@@ -10,24 +10,29 @@ import {
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import type { Group } from './api';
 import { icons } from './icons';
 
 /**
- * Searchable multi-select for LINE groups. Typing filters; picking toggles a group in or out of the round and
+ * Searchable multi-select for LINE groups. The field is spartan's input group; the list stays a hand-built
+ * multi-select listbox (aria-selected = picked) because spartan's command marks the highlighted item as selected,
+ * which would tell screen readers the wrong groups are chosen.
+ * Typing filters; picking toggles a group in or out of the round and
  * keeps the list open so several groups can be picked in one go.
  */
 @Component({
   selector: 'app-group-combobox',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIcon, HlmButton],
+  imports: [NgIcon, HlmButton, HlmInputGroupImports],
   viewProviders: [icons],
   host: { class: 'combobox', '(document:pointerdown)': 'outside($event)' },
   template: `
-    <div class="cb-field" [class.open]="open()">
-      <ng-icon class="cb-search" name="lucideSearch" />
+    <div hlmInputGroup [attr.data-open]="open()">
+      <span hlmInputGroupAddon><ng-icon name="lucideSearch" /></span>
       <input
         #field
+        hlmInputGroupInput
         type="text"
         role="combobox"
         aria-label="ค้นหาและเลือกกลุ่มปลายทาง"
@@ -43,9 +48,17 @@ import { icons } from './icons';
         (keydown)="keys($event)"
       />
       @if (query()) {
-        <button type="button" class="cb-clear" aria-label="ล้างคำค้นหา" (click)="query.set(''); field.focus()">
-          <ng-icon name="lucideX" />
-        </button>
+        <span hlmInputGroupAddon align="inline-end">
+          <button
+            type="button"
+            hlmInputGroupButton
+            size="icon-sm"
+            aria-label="ล้างคำค้นหา"
+            (click)="query.set(''); field.focus()"
+          >
+            <ng-icon name="lucideX" />
+          </button>
+        </span>
       }
     </div>
     @if (open()) {

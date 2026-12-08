@@ -1739,56 +1739,6 @@
     position: relative;
     display: block;
   }
-  .cb-field {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 40px;
-    padding: 0 6px 0 12px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    transition:
-      border-color var(--fast) var(--ease),
-      box-shadow var(--fast) var(--ease);
-  }
-  .cb-field:hover {
-    border-color: var(--ink-3);
-  }
-  .cb-field:focus-within,
-  .cb-field.open {
-    border-color: var(--brand);
-    box-shadow: 0 0 0 3px var(--brand-soft);
-  }
-  .cb-field input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    padding: 0;
-    background: transparent;
-    font-size: 0.9375rem;
-    box-shadow: none !important;
-    outline: none;
-  }
-  .cb-search {
-    color: var(--ink-2);
-  }
-  .cb-clear {
-    width: 28px;
-    height: 28px;
-    display: grid;
-    place-items: center;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--ink-2);
-    cursor: pointer;
-  }
-  .cb-clear:hover {
-    background: var(--hover);
-    color: var(--ink);
-  }
   .cb-panel {
     position: absolute;
     left: 0;
