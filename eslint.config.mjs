@@ -27,7 +27,11 @@ export default defineConfig(
     ],
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: ['apps/web/playwright.config.ts'] },
+        // playwright.config.ts sits outside every tsconfig's include: lint it with the e2e settings (node types, strict).
+        projectService: {
+          allowDefaultProject: ['apps/web/playwright.config.ts'],
+          defaultProject: 'apps/web/e2e/tsconfig.json',
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },
