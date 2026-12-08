@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import { DomainError } from '../errors/domain-error';
+import { DomainError } from '#shared/errors/domain-error.js';
 
 export class NotLocalRequest extends DomainError {
   readonly kind = 'forbidden';
