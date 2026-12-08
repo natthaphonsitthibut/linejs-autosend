@@ -280,45 +280,45 @@
       hlmCard
       class="table-wrap max-wide:overflow-visible max-wide:rounded-none max-wide:border-0 max-wide:bg-transparent max-wide:shadow-none"
     >
-      <table class="rounds">
-        <thead>
-          <tr>
-            <th scope="col">เวลา</th>
-            <th scope="col">รอบการส่ง</th>
-            <th scope="col">วันที่ส่ง</th>
-            <th scope="col">ส่งครั้งถัดไป</th>
-            <th scope="col">ใช้งาน</th>
-            <th scope="col"><span class="sr-only">จัดการ</span></th>
+      <table hlmTable class="rounds">
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh scope="col">เวลา</th>
+            <th hlmTh scope="col">รอบการส่ง</th>
+            <th hlmTh scope="col">วันที่ส่ง</th>
+            <th hlmTh scope="col">ส่งครั้งถัดไป</th>
+            <th hlmTh scope="col">ใช้งาน</th>
+            <th hlmTh scope="col"><span class="sr-only">จัดการ</span></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody hlmTBody>
           @for (s of list; track s.id) {
-          <tr [class.off]="!s.enabled">
-            <td class="time" data-label="เวลา">{{ s.time }}</td>
-            <td class="name" data-label="รอบการส่ง">
+          <tr hlmTr [class.off]="!s.enabled">
+            <td hlmTd class="time" data-label="เวลา">{{ s.time }}</td>
+            <td hlmTd class="name" data-label="รอบการส่ง">
               <strong>{{ s.name }}</strong>
               <span class="sub" [title]="groupNames(s)"
                 >{{ s.targets.length }} กลุ่ม · {{ groupNames(s) }}</span
               >
             </td>
-            <td data-label="วันที่ส่ง">
+            <td hlmTd data-label="วันที่ส่ง">
               <span class="week" role="img" [attr.aria-label]="daysLabel(s.days)">
                 @for (w of week; track w.day) {
                 <span class="wk" [class.on]="s.days.includes(w.day)">{{ w.short }}</span> }
               </span>
             </td>
-            <td class="next" data-label="ส่งครั้งถัดไป">
+            <td hlmTd class="next" data-label="ส่งครั้งถัดไป">
               @if (s.nextRun) { @let n = formatWhen(s.nextRun); <span>{{ n.day }}</span>
               <span class="mono">{{ n.time }}</span> } @else { <span class="muted">ระงับการส่ง</span> }
             </td>
-            <td data-label="ใช้งาน">
+            <td hlmTd data-label="ใช้งาน">
               <hlm-switch
                 [checked]="s.enabled"
                 (checkedChange)="toggle(s)"
                 [aria-label]="'เปิดใช้งานรอบการส่ง ' + s.name"
               />
             </td>
-            <td class="row-actions">
+            <td hlmTd class="row-actions">
               @if (asking('send', s.id)) {
               <div class="confirm" role="group" aria-label="ยืนยันการส่ง">
                 <span>ส่งไปยัง {{ s.targets.length }} กลุ่มขณะนี้</span>
@@ -415,32 +415,37 @@
       hlmCard
       class="table-wrap max-wide:overflow-visible max-wide:rounded-none max-wide:border-0 max-wide:bg-transparent max-wide:shadow-none"
     >
-      <table class="history">
-        <thead>
-          <tr>
-            <th scope="col">วันเวลา</th>
-            <th scope="col">รอบการส่ง</th>
-            <th scope="col">กลุ่มปลายทาง</th>
-            <th scope="col">สถานะ</th>
-            <th scope="col"><span class="sr-only">จัดการ</span></th>
+      <table hlmTable class="history">
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh scope="col">วันเวลา</th>
+            <th hlmTh scope="col">รอบการส่ง</th>
+            <th hlmTh scope="col">กลุ่มปลายทาง</th>
+            <th hlmTh scope="col">สถานะ</th>
+            <th hlmTh scope="col"><span class="sr-only">จัดการ</span></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody hlmTBody>
           @for (d of rows; track d.id) { @let at = formatStamp(d.updatedAt);
-          <tr [class.fresh]="fresh().has(d.id)" [class.open]="opened() === d.id">
-            <td class="stamp" data-label="วันเวลา">
+          <tr
+            hlmTr
+            [class.fresh]="fresh().has(d.id)"
+            [class.open]="opened() === d.id"
+            [attr.data-state]="opened() === d.id ? 'open' : null"
+          >
+            <td hlmTd class="stamp" data-label="วันเวลา">
               <span>{{ at.date }}</span> <span class="mono">{{ at.time }}</span>
             </td>
-            <td data-label="รอบการส่ง">
+            <td hlmTd data-label="รอบการส่ง">
               {{ d.scheduleName }}@if (d.trigger === 'manual') {
               <span hlmBadge class="ml-2">ส่งด้วยตนเอง</span> }
             </td>
-            <td data-label="กลุ่มปลายทาง">{{ d.groupName }}</td>
-            <td data-label="สถานะ">
+            <td hlmTd data-label="กลุ่มปลายทาง">{{ d.groupName }}</td>
+            <td hlmTd data-label="สถานะ">
               <span class="status" [attr.data-status]="d.status">{{ statusLabel[d.status] }}</span>
               @if (d.note) { <span class="note">{{ d.note }}</span> }
             </td>
-            <td class="row-actions">
+            <td hlmTd class="row-actions">
               @if (asking('resend', d.id)) {
               <div class="confirm" role="group" aria-label="ยืนยันการส่งอีกครั้ง">
                 <span
@@ -477,8 +482,8 @@
             </td>
           </tr>
           @if (opened() === d.id) {
-          <tr class="detail">
-            <td colspan="5">
+          <tr hlmTr class="detail">
+            <td hlmTd class="bg-muted wide:p-4" colspan="5">
               <div class="detail-body">
                 <div class="bubble">{{ d.body }}</div>
                 <dl class="meta">
@@ -519,29 +524,29 @@
       hlmCard
       class="table-wrap max-wide:overflow-visible max-wide:rounded-none max-wide:border-0 max-wide:bg-transparent max-wide:shadow-none"
     >
-      <table class="history sessions" aria-labelledby="sessions-title">
-        <thead>
-          <tr>
-            <th scope="col">วันเวลา</th>
-            <th scope="col">เหตุการณ์</th>
-            <th scope="col">สาเหตุ</th>
-            <th scope="col">ระยะเวลาที่เชื่อมต่อ</th>
+      <table hlmTable class="history sessions" aria-labelledby="sessions-title">
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh scope="col">วันเวลา</th>
+            <th hlmTh scope="col">เหตุการณ์</th>
+            <th hlmTh scope="col">สาเหตุ</th>
+            <th hlmTh scope="col">ระยะเวลาที่เชื่อมต่อ</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody hlmTBody>
           @for (e of events; track e.id) { @let at = formatStamp(e.at);
-          <tr>
-            <td class="stamp" data-label="วันเวลา">
+          <tr hlmTr>
+            <td hlmTd class="stamp" data-label="วันเวลา">
               <span>{{ at.date }}</span> <span class="mono">{{ at.time }}</span>
             </td>
-            <td data-label="เหตุการณ์">
+            <td hlmTd data-label="เหตุการณ์">
               <span class="status" [attr.data-session]="e.kind">{{ sessionEventLabel[e.kind] }}</span>
             </td>
-            <td data-label="สาเหตุ">
+            <td hlmTd data-label="สาเหตุ">
               @if (e.reason) { {{ e.reason }} } @else { <span class="none">—</span> }@if (e.detail && e.kind
               === 'lost') { <span class="note mono">{{ e.detail }}</span> }
             </td>
-            <td data-label="ระยะเวลาที่เชื่อมต่อ">
+            <td hlmTd data-label="ระยะเวลาที่เชื่อมต่อ">
               @if (e.duration) { {{ e.duration }} } @else { <span class="none">—</span> }
             </td>
           </tr>
