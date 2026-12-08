@@ -409,10 +409,10 @@
   .tab:hover ng-icon {
     color: var(--ink-2);
   }
-  .tab[aria-current='page'] {
+  .tab[aria-selected='true'] {
     color: var(--ink);
   }
-  .tab[aria-current='page'] ng-icon {
+  .tab[aria-selected='true'] ng-icon {
     color: var(--brand);
   }
   .tab:focus-visible {
