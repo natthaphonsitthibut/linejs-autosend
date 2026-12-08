@@ -1,3 +1,66 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/*
+ * spartan/shadcn token names, mapped onto the console's palette below. Tailwind utilities and the helm components
+ * (src/shared/ui) use these: bg-primary, text-muted-foreground, border-border, ring-ring, …
+ */
+:root {
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  /* The main action is solid ink; indigo marks what is selected or focused. */
+  --primary: var(--ink-solid);
+  --primary-foreground: oklch(0.99 0.004 272);
+  --secondary: var(--sunken);
+  --secondary-foreground: var(--ink);
+  --muted: var(--sunken);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--hover);
+  --accent-foreground: var(--ink);
+  --destructive: var(--bad);
+  --border: var(--line);
+  --input: var(--line-2);
+  --ring: var(--brand);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-success: var(--ok);
+  --color-success-soft: var(--ok-soft);
+  --color-warning: var(--warn);
+  --color-warning-soft: var(--warn-soft);
+  --color-destructive-soft: var(--bad-soft);
+  --color-line-green: var(--line-green);
+  --color-line-green-hover: var(--line-green-hover);
+  --font-sans: var(--font);
+  --radius-lg: var(--radius);
+  --radius-md: var(--radius-sm);
+  --radius-sm: 4px;
+}
+
 /* ───────── Tokens ───────── */
 :root {
   /* Neutrals lean very slightly toward the indigo accent so the page reads as one system. */
@@ -11,10 +74,10 @@
   --line: oklch(0.905 0.007 272);
   --line-2: oklch(0.84 0.01 272);
 
-  --accent: oklch(0.445 0.165 268);
-  --accent-hover: oklch(0.39 0.165 268);
-  --accent-soft: oklch(0.955 0.024 268);
-  --accent-ink: oklch(0.99 0.005 268);
+  --brand: oklch(0.445 0.165 268);
+  --brand-hover: oklch(0.39 0.165 268);
+  --brand-soft: oklch(0.955 0.024 268);
+  --brand-ink: oklch(0.99 0.005 268);
 
   --ok: oklch(0.46 0.11 158);
   --ok-soft: oklch(0.955 0.035 158);
@@ -120,7 +183,7 @@ textarea {
   white-space: nowrap;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
@@ -133,7 +196,7 @@ ng-icon {
 
 /* ───────── Buttons ───────── */
 .btn {
-  --ring: oklch(0.2 0.02 272 / 0.13);
+  --btn-ring: oklch(0.2 0.02 272 / 0.13);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -146,7 +209,7 @@ ng-icon {
   background: var(--surface);
   color: var(--ink);
   box-shadow:
-    0 0 0 1px var(--ring),
+    0 0 0 1px var(--btn-ring),
     0 1px 2px oklch(0.2 0.02 272 / 0.06);
   font-size: 0.875rem;
   font-weight: 500;
@@ -161,15 +224,15 @@ ng-icon {
     filter var(--fast) var(--ease);
 }
 .btn:hover:not(:disabled) {
-  --ring: oklch(0.2 0.02 272 / 0.22);
+  --btn-ring: oklch(0.2 0.02 272 / 0.22);
   background: oklch(0.99 0.002 272);
 }
 .btn:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: 0 0 0 1px var(--ring);
+  box-shadow: 0 0 0 1px var(--btn-ring);
 }
 .btn:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .btn:disabled {
@@ -277,7 +340,7 @@ ng-icon {
   border: 0;
   background: none;
   padding: 2px 0;
-  color: var(--accent);
+  color: var(--brand);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
@@ -322,8 +385,8 @@ ng-icon {
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--brand);
+  color: var(--brand-ink);
 }
 .brand-mark ng-icon {
   --ng-icon__size: 19px;
@@ -358,8 +421,8 @@ ng-icon {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--brand-soft);
+  color: var(--brand);
   font-weight: 600;
   font-size: 0.875rem;
 }
@@ -462,7 +525,7 @@ ng-icon {
   color: var(--ink);
 }
 .tab[aria-current='page'] ng-icon {
-  color: var(--accent);
+  color: var(--brand);
 }
 .tab:focus-visible {
   outline-offset: -2px;
@@ -475,7 +538,7 @@ ng-icon {
   height: 2px;
   width: 0;
   border-radius: 2px 2px 0 0;
-  background: var(--accent);
+  background: var(--brand);
   pointer-events: none;
   z-index: 1;
 }
@@ -735,8 +798,8 @@ tbody tr:not(.detail):hover {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .wk.on {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--brand-soft);
+  color: var(--brand);
   box-shadow: none;
   font-weight: 600;
 }
@@ -812,7 +875,7 @@ tr.fresh {
 }
 @keyframes fresh {
   from {
-    background: var(--accent-soft);
+    background: var(--brand-soft);
   }
   to {
     background: transparent;
@@ -845,7 +908,7 @@ tr.fresh {
   color: var(--warn);
 }
 .status[data-status='sending'] {
-  color: var(--accent);
+  color: var(--brand);
 }
 .status[data-session='connected'] {
   color: var(--ok);
@@ -937,7 +1000,7 @@ tr.fresh {
     width var(--fast) var(--ease);
 }
 .switch input:checked + .track {
-  background: var(--accent);
+  background: var(--brand);
 }
 .switch input:checked + .track::after {
   transform: translateX(16px);
@@ -949,7 +1012,7 @@ tr.fresh {
   transform: translateX(13px);
 }
 .switch input:focus-visible + .track {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
@@ -1141,8 +1204,8 @@ tr.fresh {
   font-weight: 600;
 }
 .stepper li.now .step-no {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--brand);
+  color: var(--brand-ink);
   box-shadow: none;
 }
 .stepper li.done {
@@ -1326,7 +1389,7 @@ tr.fresh {
 .meter span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--brand);
   transform-origin: left;
   transition:
     transform 1s linear,
@@ -1371,7 +1434,7 @@ tr.fresh {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--accent);
+  color: var(--brand);
   cursor: pointer;
   font-size: inherit;
 }
@@ -1456,8 +1519,8 @@ input:focus,
 select:focus,
 textarea:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 .time-input {
   font-family: var(--mono);
@@ -1508,13 +1571,13 @@ textarea {
   transform: scale(0.94);
 }
 .day input:checked + span {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--brand);
+  color: var(--brand-ink);
   box-shadow: none;
   font-weight: 600;
 }
 .day input:focus-visible + span {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .presets {
@@ -1545,9 +1608,9 @@ textarea {
   transform: scale(0.95);
 }
 .chip-time[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink);
 }
 .time-input {
   cursor: pointer;
@@ -1648,9 +1711,9 @@ textarea {
     transform var(--fast) var(--ease);
 }
 .token:hover {
-  background: var(--accent-soft);
+  background: var(--brand-soft);
   border-color: transparent;
-  color: var(--accent);
+  color: var(--brand);
 }
 .token:active {
   transform: scale(0.95);
@@ -1941,8 +2004,8 @@ textarea {
   border-color: var(--ink-3);
 }
 .tp-trigger[aria-expanded='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 .tp-value {
   font-size: 1.25rem;
@@ -2026,7 +2089,7 @@ textarea {
   display: none;
 }
 .tp-list:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
@@ -2095,8 +2158,8 @@ textarea {
 }
 .cb-field:focus-within,
 .cb-field.open {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 .cb-field input {
   flex: 1;
@@ -2190,11 +2253,11 @@ textarea {
 .cb-check ng-icon {
   --ng-icon__size: 13px;
   --ng-icon__stroke-width: 2.6;
-  color: var(--accent-ink);
+  color: var(--brand-ink);
   animation: pop var(--mid) var(--ease);
 }
 .cb-option[aria-selected='true'] .cb-check {
-  background: var(--accent);
+  background: var(--brand);
   box-shadow: none;
 }
 .cb-option[aria-selected='true'] .cb-name {
