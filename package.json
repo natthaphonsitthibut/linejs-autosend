@@ -1,0 +1,20 @@
+{
+  "name": "linejs-autosend",
+  "private": true,
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": "^24.15.0"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "start": "pnpm --filter @linejs-autosend/api start",
+    "dev": "pnpm -r --parallel dev",
+    "dev:api": "pnpm --filter @linejs-autosend/api dev",
+    "dev:web": "pnpm --filter @linejs-autosend/web dev",
+    "migration:run": "pnpm --filter @linejs-autosend/api migration:run",
+    "migration:revert": "pnpm --filter @linejs-autosend/api migration:revert"
+  }
+}
