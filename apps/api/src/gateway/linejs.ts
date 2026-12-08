@@ -10,7 +10,13 @@ export type Spawn = (args: string[]) => ChildProcess;
 const cli = () => require.resolve('@evex-dev/linejs-cli/dist/line.mjs');
 // Only what the CLI needs. Its output carries session data, so it is parsed here and never logged.
 const env = () => ({ HOME: process.env.HOME, PATH: process.env.PATH, LINEJS_NONINTERACTIVE: '1', NO_COLOR: '1' });
-const base = (profile: string) => ['--profile', profile, '--json', '--no-color', '--timeout', '15000'];
+/**
+ * Global CLI flags. `--no-legy-encrypted`: for QR-login (JWT) tokens LINEJS routes Talk calls through LINE's
+ * encrypted gateway, which currently answers 404 to every request (login then fails at getProfile). The plain
+ * endpoint works, so force it.
+ */
+export const cliArgs = (profile: string) => ['--profile', profile, '--json', '--no-color', '--timeout', '15000', '--no-legy-encrypted'];
+const base = cliArgs;
 
 export function cliInvoke(profile: string): Invoke {
   return async args => {

@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
-const { LinejsGateway, readLoginOutput, loginFailure } = require('../dist/gateway/linejs.js');
+const { LinejsGateway, readLoginOutput, loginFailure, cliArgs } = require('../dist/gateway/linejs.js');
 const { BeforeSendError } = require('../dist/port/line.js');
 const { isLocal } = require('../dist/controller/local-only.guard.js');
 const { group } = require('./support.cjs');
@@ -26,6 +26,11 @@ function fakeChild() {
 }
 const tick = () => new Promise(r => setImmediate(r));
 const qrText = ['', '████  ██', '██  ████', '', 'Scan this URL with LINE:', 'https://line.me/R/au/lgn/sq/abc', ''].join('\n');
+
+test('every CLI call uses the plain LINE endpoint, not the encrypted gateway', () => {
+  assert.ok(cliArgs('/x/line-session.json').includes('--no-legy-encrypted'));
+  assert.ok(!cliArgs('/x/line-session.json').includes('--legy-encrypted'));
+});
 
 test('reads the QR grid, URL and then the PIN from login output', () => {
   const scan = readLoginOutput(qrText);
