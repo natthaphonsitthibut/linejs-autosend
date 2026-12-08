@@ -1,11 +1,17 @@
 import { Module } from '@nestjs/common';
 import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DataSource } from 'typeorm';
+import { Clock, SystemClock } from '#shared/clock/clock.js';
 import { AppConfig } from '#shared/config/app-config.js';
 import { ChangeFeedModule } from '#shared/events/change-feed.module.js';
 import { LineController } from './controller/line.controller.js';
 import { FakeLineGateway } from './gateway/fake-line.gateway.js';
 import { cliInvoke, cliSpawn, LinejsGateway, profilePath } from './gateway/linejs-cli.gateway.js';
 import { LineGateway } from './port/line-gateway.port.js';
+import { SessionLog } from './port/session-log.port.js';
+import { TypeOrmSessionLog } from './repository/typeorm-session-log.repository.js';
+import { ListSessionEventsService } from './service/list-session-events.service.js';
 import { CancelLineLoginService } from './service/cancel-line-login.service.js';
 import { CheckLineSessionService } from './service/check-line-session.service.js';
 import { DisconnectLineService } from './service/disconnect-line.service.js';
@@ -19,7 +25,11 @@ import { VerifyLineSessionService } from './service/verify-line-session.service.
 
 /** The real LINEJS CLI, or the fake for demos and journeys (LINE_FAKE=1). One instance: CLI calls run one at a time. */
 function lineGateway(config: AppConfig): LineGateway {
-  if (config.lineFake) return new FakeLineGateway({ stepMs: config.lineFakeStepMs });
+  if (config.lineFake)
+    return new FakeLineGateway({
+      stepMs: config.lineFakeStepMs,
+      controlFile: join(config.dataDir, 'fake-line.json'),
+    });
   // The session file is the owner's LINE login: owner-only folder and files, never committed.
   process.umask(0o077);
   mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
@@ -32,6 +42,13 @@ function lineGateway(config: AppConfig): LineGateway {
   controllers: [LineController],
   providers: [
     { provide: LineGateway, useFactory: lineGateway, inject: [AppConfig] },
+    {
+      provide: SessionLog,
+      useFactory: (db: DataSource) => new TypeOrmSessionLog(db),
+      inject: [DataSource],
+    },
+    { provide: Clock, useClass: SystemClock },
+    ListSessionEventsService,
     SessionMonitor,
     GetAccountStatusService,
     StartLineLoginService,

@@ -1,5 +1,7 @@
 import type { Account, Group, LoginState } from '#modules/line/model/account.js';
-import { BeforeSendError } from '#modules/line/model/line.errors.js';
+import { readFileSync } from 'node:fs';
+import { BeforeSendError, SessionError } from '#modules/line/model/line.errors.js';
+import type { SessionErrorKind } from '#modules/line/model/session.js';
 import { LineGateway } from '#modules/line/port/line-gateway.port.js';
 
 export interface FakeLineOptions {
@@ -7,6 +9,11 @@ export interface FakeLineOptions {
   stepMs?: number;
   /** How long one send takes. */
   sendDelayMs?: number;
+  /**
+   * A JSON file read on every session check: { "verify": "logged-out" | "revoked" | "network" | "unknown" } makes
+   * the check fail that way, no file = pass. Lets browser journeys drop the session (LINE_FAKE=1 only).
+   */
+  controlFile?: string;
 }
 
 /**
@@ -20,16 +27,20 @@ export class FakeLineGateway extends LineGateway {
   private count = 0;
   private readonly stepMs: number;
   private readonly sendDelayMs: number;
+  private readonly controlFile: string | undefined;
+  /** How many session checks reached the fake. */
+  verifyCalls = 0;
   readonly sent: { groupId: string; text: string }[] = [];
   /** When set, the session check fails with it. */
   verifyError: Error | null = null;
   /** Decides per group whether a send fails: BeforeSendError = not sent, any other error = outcome unknown. */
   sendError: (groupId: string) => Error | null = () => null;
 
-  constructor({ stepMs = 1500, sendDelayMs = 200 }: FakeLineOptions = {}) {
+  constructor({ stepMs = 1500, sendDelayMs = 200, controlFile }: FakeLineOptions = {}) {
     super();
     this.stepMs = stepMs;
     this.sendDelayMs = sendDelayMs;
+    this.controlFile = controlFile;
   }
 
   /** Connects at once, skipping the QR and PIN steps. */
@@ -84,8 +95,23 @@ export class FakeLineGateway extends LineGateway {
     }));
   }
   async verify() {
+    this.verifyCalls++;
     if (this.verifyError) throw this.verifyError;
-    if (!this.name) throw new BeforeSendError('session');
+    const controlled = this.controlled();
+    if (controlled) throw new SessionError(controlled, 'simulated by the fake LINE account');
+    if (!this.name) throw new SessionError('logged-out', 'not authenticated');
+  }
+  private controlled(): SessionErrorKind | null {
+    if (!this.controlFile) return null;
+    let verify: unknown;
+    try {
+      verify = (JSON.parse(readFileSync(this.controlFile, 'utf8')) as { verify?: unknown }).verify;
+    } catch {
+      return null;
+    }
+    return verify === 'logged-out' || verify === 'revoked' || verify === 'network' || verify === 'unknown'
+      ? verify
+      : null;
   }
   async send(groupId: string, text: string) {
     if (this.sendDelayMs) await new Promise((r) => setTimeout(r, this.sendDelayMs));

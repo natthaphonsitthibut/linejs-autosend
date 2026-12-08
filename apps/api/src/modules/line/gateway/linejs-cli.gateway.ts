@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import { type Account, type Group, isGroupId, type LoginState } from '#modules/line/model/account.js';
-import { BeforeSendError } from '#modules/line/model/line.errors.js';
+import { BeforeSendError, SessionError } from '#modules/line/model/line.errors.js';
+import { safeDetail, type SessionErrorKind } from '#modules/line/model/session.js';
 import { LineGateway } from '#modules/line/port/line-gateway.port.js';
 
 export type Invoke = (args: string[]) => Promise<unknown>;
@@ -273,10 +274,12 @@ export class LinejsGateway extends LineGateway implements OnApplicationShutdown 
     let status: z.output<typeof authStatus> | null;
     try {
       status = read(authStatus, await this.serial(() => this.invoke(['auth', 'status', '--verify'])));
-    } catch {
-      throw new BeforeSendError('session');
+    } catch (error) {
+      throw sessionFailure(error);
     }
-    if (status?.verified !== true || status.authenticated !== true) throw new BeforeSendError('session');
+    if (status?.authenticated === false) throw new SessionError('logged-out', 'not authenticated');
+    if (status?.verified !== true || status.authenticated !== true)
+      throw new SessionError('unknown', 'session not verified');
   }
 
   async send(groupId: string, text: string) {
@@ -295,6 +298,31 @@ export class LinejsGateway extends LineGateway implements OnApplicationShutdown 
   onApplicationShutdown() {
     this.stopLogin('ระบบปิดการทำงาน');
   }
+}
+/**
+ * Why `auth status --verify` failed, from what execFile rejected with (the CLI's stderr travels on the error).
+ * Device logouts first: LINE reports them inside AUTH_FAILED too.
+ */
+export function sessionFailure(error: unknown): SessionError {
+  const failure = error instanceof Error ? (error as Error & { stderr?: unknown; signal?: unknown }) : null;
+  const stderr = typeof failure?.stderr === 'string' ? failure.stderr : '';
+  const errorLine = stderr
+    .split('\n')
+    .reverse()
+    .find((l) => l.trim().startsWith('{"error"'));
+  const cli = read(cliError, errorLine ? safeJson(errorLine.trim()) : null);
+  const said = cli
+    ? `${cli.error.code}: ${cli.error.message ?? ''}`
+    : stderr.trim() || (failure?.message ?? '');
+  const kind: SessionErrorKind = said.includes('NOT_AUTHORIZED_DEVICE')
+    ? 'logged-out'
+    : /status=40[13]\b|AUTH_FAILED|MUST_REFRESH|INVALID_TOKEN/.test(said)
+      ? 'revoked'
+      : failure?.signal === 'SIGKILL' ||
+          /ETIMEDOUT|ENOTFOUND|ECONNRESET|ECONNREFUSED|EAI_AGAIN|fetch failed|timed out/i.test(said)
+        ? 'network'
+        : 'unknown';
+  return new SessionError(kind, safeDetail(said));
 }
 function safeJson(text: string): unknown {
   try {

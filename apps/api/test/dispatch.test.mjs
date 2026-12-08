@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { SessionError } from '../dist/modules/line/model/line.errors.js';
 import { BeforeSendError, group, input, run, setup } from './support.mjs';
 
 const at = { runKey: 's1@2026-12-08T08:00', date: '2026-12-08', time: '08:00', trigger: 'schedule' };
@@ -76,4 +77,23 @@ test('an interrupted send becomes unknown on restart and blocks the occurrence',
   assert.equal(await journal.settleInterrupted(), 1);
   assert.equal((await journal.recent(1))[0].status, 'unknown');
   assert.equal(await journal.started(at.runKey), true);
+});
+
+test('a round that cannot go out says why: dropped session, or LINE unreachable for now (nothing sent either way)', async () => {
+  const notes = [];
+  for (const kind of ['logged-out', 'revoked', 'network']) {
+    const { line, schedules, journal, dispatch } = setup();
+    const s = await schedules.create(input({ targets: input().targets.slice(0, 1) }));
+    line.verifyError = new SessionError(kind, null);
+    await run(dispatch, dispatch.claims(s, s.targets, at));
+    const [d] = await journal.recent(1);
+    assert.equal(d.status, 'failed');
+    assert.equal(line.sent.length, 0);
+    notes.push(d.note);
+  }
+  assert.deepEqual(notes, [
+    'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหลุด',
+    'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหลุด',
+    'ติดต่อ LINE ไม่ได้ชั่วคราว ระบบยังไม่ได้ส่งข้อความ',
+  ]);
 });

@@ -11,6 +11,7 @@ import {
   readLoginOutput,
 } from '../dist/modules/line/gateway/linejs-cli.gateway.js';
 import { isLocal } from '../dist/shared/http/local-only.guard.js';
+import { SessionError } from '../dist/modules/line/model/line.errors.js';
 import { BeforeSendError, group } from './support.mjs';
 
 function cli(answers) {
@@ -150,15 +151,53 @@ test('groups lists only group chats, sorted by name', async () => {
   ]);
 });
 
-test('verify fails before sending when the session is not valid', async () => {
-  for (const status of [
-    { authenticated: true, verified: false },
-    { authenticated: false },
-    new Error('exit 1'),
-  ]) {
-    const g = new LinejsGateway(cli({ 'auth status': status }).invoke, fakeChild);
-    await assert.rejects(g.verify(), BeforeSendError);
+/** What execFile rejects with when the CLI exits non-zero: its stderr travels on the error. */
+const exited = (stderr) => Object.assign(new Error('Command failed: line auth status --verify'), { stderr });
+const errorLine = (code, message) => JSON.stringify({ error: { code, message } }) + '\n';
+
+test('verify tells why the session does not work (logged out, revoked, network, unknown)', async () => {
+  const cases = [
+    [{ authenticated: true, verified: true }, null],
+    [exited(errorLine('AUTH_FAILED', 'Request failed: NOT_AUTHORIZED_DEVICE (code 10051)')), 'logged-out'],
+    [{ authenticated: false }, 'logged-out'],
+    [exited(errorLine('AUTH_FAILED', 'Request internal failed: status=403 method=getProfile')), 'revoked'],
+    [exited(errorLine('REQUEST_FAILED', 'status=401 method=getProfile')), 'revoked'],
+    [exited(errorLine('NETWORK', 'connect ETIMEDOUT 147.92.1.1:443')), 'network'],
+    [exited(errorLine('NETWORK', 'getaddrinfo ENOTFOUND gf.line.naver.jp')), 'network'],
+    [exited(errorLine('REQUEST_FAILED', 'fetch failed')), 'network'],
+    [Object.assign(new Error('Command failed'), { killed: true, signal: 'SIGKILL', stderr: '' }), 'network'],
+    [new SyntaxError('Unexpected end of JSON input'), 'unknown'],
+    [{ authenticated: true, verified: false }, 'unknown'],
+    [exited('something odd'), 'unknown'],
+  ];
+  for (const [answer, kind] of cases) {
+    const g = new LinejsGateway(cli({ 'auth status': answer }).invoke, fakeChild);
+    if (kind === null) await g.verify();
+    else
+      await assert.rejects(
+        g.verify(),
+        (e) => e instanceof SessionError && e instanceof BeforeSendError && e.kind === kind,
+        `${kind}: ${answer instanceof Error ? (answer.stderr ?? answer.message) : JSON.stringify(answer)}`,
+      );
   }
+});
+
+test('the reason kept from a failed check has no URL or token in it', async () => {
+  const g = new LinejsGateway(
+    cli({
+      'auth status': exited(
+        errorLine(
+          'AUTH_FAILED',
+          'NOT_AUTHORIZED_DEVICE at https://gf.line.naver.jp/S4?t=x token ' + 'B'.repeat(40),
+        ),
+      ),
+    }).invoke,
+    fakeChild,
+  );
+  await assert.rejects(
+    g.verify(),
+    (e) => e.detail === 'AUTH_FAILED: NOT_AUTHORIZED_DEVICE at [url] token […]',
+  );
 });
 
 test('send passes the text as one --text= argument and checks the receipt', async () => {
