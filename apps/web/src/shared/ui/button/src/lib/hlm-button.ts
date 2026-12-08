@@ -5,37 +5,38 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import type { ClassValue } from 'clsx';
 import { injectBrnButtonConfig } from './hlm-button.token';
 
+/**
+ * The console's buttons (restyled helm): solid ink for the main action, LINE green for connecting LINE, solid red
+ * for a confirmed delete, white with a hairline for secondary actions, ghost for actions beside a real button.
+ */
 export const buttonVariants = cva(
-  "focus-visible:border-ring focus-visible:ring-ring/50 data-[matches-spartan-invalid=true]:ring-destructive/20 dark:data-[matches-spartan-invalid=true]:ring-destructive/40 data-[matches-spartan-invalid=true]:border-destructive dark:data-[matches-spartan-invalid=true]:border-destructive/50 rounded-md border border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-3 active:not-aria-[haspopup]:translate-y-px data-[matches-spartan-invalid=true]:ring-3 [&_ng-icon:not([class*='text-'])]:text-[length:--spacing(4)] group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_ng-icon]:pointer-events-none [&_ng-icon]:shrink-0",
+  'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 text-sm font-medium tracking-tight whitespace-nowrap transition-[background-color,box-shadow,color,transform,filter] duration-150 ease-out select-none active:not-disabled:translate-y-px disabled:cursor-not-allowed disabled:bg-muted disabled:bg-none disabled:text-faint disabled:shadow-hairline-faint disabled:brightness-100 [&_ng-icon]:pointer-events-none disabled:[&_ng-icon]:text-faint',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/80',
-        outline:
-          'border-border bg-background hover:bg-muted hover:text-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 aria-expanded:bg-muted aria-expanded:text-foreground shadow-xs',
-        secondary:
-          'bg-secondary text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]',
-        ghost:
-          'hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 aria-expanded:bg-muted aria-expanded:text-foreground',
+        default:
+          'bg-primary bg-linear-to-b from-primary-top to-primary text-primary-foreground shadow-solid hover:not-disabled:brightness-110 active:not-disabled:shadow-pressed active:not-disabled:brightness-95 [&_ng-icon]:text-current',
+        line: 'bg-line-green bg-linear-to-b from-line-green-top to-line-green text-primary-foreground shadow-solid-line hover:not-disabled:brightness-110 active:not-disabled:shadow-pressed active:not-disabled:brightness-95 [&_ng-icon]:text-current',
         destructive:
-          'bg-destructive/10 hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/20 text-destructive focus-visible:border-destructive/40 dark:hover:bg-destructive/30',
-        link: 'text-primary underline-offset-4 hover:underline',
+          'bg-destructive bg-linear-to-b from-destructive-top to-destructive text-primary-foreground shadow-solid-destructive hover:not-disabled:brightness-110 active:not-disabled:shadow-pressed active:not-disabled:brightness-95 [&_ng-icon]:text-current',
+        outline:
+          'bg-card text-foreground shadow-hairline hover:not-disabled:bg-card-hover hover:not-disabled:shadow-hairline-strong active:not-disabled:shadow-hairline-strong [&_ng-icon]:text-muted-foreground',
+        ghost:
+          'bg-transparent text-muted-foreground hover:not-disabled:bg-foreground/5 hover:not-disabled:text-foreground active:not-disabled:bg-foreground/10 [&_ng-icon]:text-current',
+        'ghost-destructive':
+          'bg-transparent text-destructive hover:not-disabled:bg-destructive-soft [&_ng-icon]:text-current',
+        link: 'h-auto bg-transparent px-0 py-0.5 text-button-sm text-brand hover:underline hover:underline-offset-4',
       },
       size: {
-        default:
-          'h-9 gap-1.5 px-2.5 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),8px)] px-2 text-xs in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_ng-icon:not([class*='text-'])]:text-[length:--spacing(3)]",
-        sm: 'h-8 gap-1 rounded-[min(var(--radius-md),10px)] px-2.5 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5',
-        lg: 'h-10 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
-        icon: 'size-9',
-        'icon-xs':
-          "size-6 rounded-[min(var(--radius-md),8px)] in-data-[slot=button-group]:rounded-md [&_ng-icon:not([class*='text-'])]:text-[length:--spacing(3)]",
-        'icon-sm': 'size-8 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-md',
-        'icon-lg': 'size-10',
+        default: 'h-9 px-3.5',
+        sm: 'h-8 gap-1 px-2.5 text-button-sm',
+        icon: 'size-9 p-0',
+        'icon-sm': 'size-8 p-0',
+        inline: 'h-auto',
       },
     },
     defaultVariants: {
-      variant: 'default',
+      variant: 'outline',
       size: 'default',
     },
   },
@@ -47,7 +48,7 @@ export type ButtonVariants = VariantProps<typeof buttonVariants>;
   selector: 'button[hlmBtn], a[hlmBtn]',
   exportAs: 'hlmBtn',
   hostDirectives: [{ directive: BrnButton, inputs: ['disabled'] }],
-  host: { 'data-slot': 'button' },
+  host: { 'data-slot': 'button', '[attr.data-size]': 'size()' },
 })
 export class HlmButton {
   private readonly _config = injectBrnButtonConfig();

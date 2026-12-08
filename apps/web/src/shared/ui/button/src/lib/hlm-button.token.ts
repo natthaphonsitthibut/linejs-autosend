@@ -6,8 +6,9 @@ export interface BrnButtonConfig {
   size: ButtonVariants['size'];
 }
 
+// Most of the console's buttons are secondary: an unstyled hlmBtn is the white hairline button.
 const defaultConfig: BrnButtonConfig = {
-  variant: 'default',
+  variant: 'outline',
   size: 'default',
 };
 
