@@ -60,6 +60,7 @@
   --radius-md: var(--radius-sm);
   --radius-sm: 4px;
   --text-button-sm: 0.8125rem;
+  --text-field: 0.9375rem;
   --color-faint: var(--ink-3);
   --color-card-hover: oklch(0.99 0.002 272);
   --color-primary-top: var(--ink-solid-top);
@@ -1349,60 +1350,6 @@
     margin: 0;
     min-width: 0;
   }
-  .label {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--ink-2);
-    padding: 0;
-  }
-  input[type='text'],
-  input[type='time'],
-  select,
-  textarea {
-    width: 100%;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    padding: 8px 10px;
-    font-size: 0.9375rem;
-    transition:
-      border-color var(--fast) var(--ease),
-      box-shadow var(--fast) var(--ease);
-  }
-  input[type='text'],
-  input[type='time'],
-  select {
-    height: 38px;
-  }
-  input::placeholder,
-  textarea::placeholder {
-    color: var(--ink-2);
-    opacity: 0.8;
-  }
-  input:hover,
-  select:hover,
-  textarea:hover {
-    border-color: var(--ink-3);
-  }
-  input:focus,
-  select:focus,
-  textarea:focus {
-    outline: none;
-    border-color: var(--brand);
-    box-shadow: 0 0 0 3px var(--brand-soft);
-  }
-  .time-input {
-    font-family: var(--mono);
-    font-size: 1.125rem !important;
-    font-variant-numeric: tabular-nums;
-  }
-  textarea {
-    resize: vertical;
-    line-height: 1.7;
-    min-height: 10rem;
-    font-size: 0.9375rem;
-  }
-
   .days {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
@@ -1480,9 +1427,6 @@
     background: var(--brand);
     border-color: var(--brand);
     color: var(--brand-ink);
-  }
-  .time-input {
-    cursor: pointer;
   }
   .side-actions {
     display: flex;
