@@ -3,18 +3,16 @@ import { classes } from '@spartan-ng/helm/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 const alertVariants = cva(
-  "grid gap-0.5 rounded-lg border px-4 py-3 text-start text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>ng-icon]:grid-cols-[auto_1fr] has-[>ng-icon]:gap-x-2.5 *:[ng-icon]:row-span-2 *:[ng-icon]:translate-y-0.5 *:[ng-icon]:text-current *:[ng-icon:not([class*='text-'])]:text-[length:--spacing(4)] group/alert relative w-full",
+  'flex w-full flex-wrap items-center justify-between gap-3 rounded-md px-3.5 py-2.5 text-sm *:[ng-icon]:text-current',
   {
     variants: {
       variant: {
-        default: 'bg-card text-card-foreground',
-        destructive:
-          'text-destructive bg-card *:data-[slot=alert-description]:text-destructive/90 *:[ng-icon]:text-current',
+        default: 'bg-muted text-muted-foreground',
+        destructive: 'bg-destructive-soft text-destructive',
+        warning: 'bg-warning-soft text-warning',
       },
     },
-    defaultVariants: {
-      variant: 'default',
-    },
+    defaultVariants: { variant: 'default' },
   },
 );
 
@@ -25,11 +23,13 @@ export type AlertVariants = VariantProps<typeof alertVariants>;
   exportAs: 'hlmAlert',
   host: {
     'data-slot': 'alert',
-    role: 'alert',
+    '[attr.role]': 'role()',
   },
 })
 export class HlmAlert {
   public readonly variant = input<AlertVariants['variant']>('default');
+  /** `alert` interrupts screen readers; pass `status` for a notice that can wait. */
+  public readonly role = input<'alert' | 'status'>('alert');
 
   constructor() {
     classes(() => alertVariants({ variant: this.variant() }));

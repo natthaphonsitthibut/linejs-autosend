@@ -8,7 +8,9 @@ import {
   type OnInit,
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
+import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSwitch } from '@spartan-ng/helm/switch';
@@ -35,6 +37,8 @@ type Draft = Target & { preview: string | null; confirming: boolean; note: strin
     HlmTextarea,
     HlmSwitch,
     HlmToggleGroupImports,
+    HlmAlert,
+    HlmCard,
   ],
   viewProviders: [icons],
   templateUrl: './editor.html',
