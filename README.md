@@ -32,14 +32,14 @@ To try the console without LINE, set `LINE_FAKE=1` in `.env`. Login, groups and 
 
 Placeholders are filled when the message is sent:
 
-| Placeholder | Example |
-|---|---|
-| `{เลขที่}` | `TK-20261208-0800-1-03`: a ticket number, unique per round, day, time and group |
-| `{วันที่}` | `8 ธันวาคม 2569` |
-| `{วัน}` | `วันอังคาร` |
-| `{เวลา}` | `08:00` |
-| `{รอบ}` | the round's name |
-| `{กลุ่ม}` | the group's name |
+| Placeholder | Example                                                                         |
+| ----------- | ------------------------------------------------------------------------------- |
+| `{เลขที่}`    | `TK-20261208-0800-1-03`: a ticket number, unique per round, day, time and group |
+| `{วันที่}`     | `8 ธันวาคม 2569`                                                                 |
+| `{วัน}`      | `วันอังคาร`                                                                       |
+| `{เวลา}`    | `08:00`                                                                         |
+| `{รอบ}`     | the round's name                                                                |
+| `{กลุ่ม}`     | the group's name                                                                |
 
 A newly added group starts with a case-notice template, which you can edit.
 
@@ -50,21 +50,29 @@ A newly added group starts with a case-notice template, which you can edit.
 - **Session check.** The LINE session is verified once per round. If it has expired, nothing is sent and every group is marked `failed`, which is safe to send again.
 - **Statuses:**
 
-  | Status | Meaning | Sent again? |
-  |---|---|---|
-  | `sent` | LINE returned a message ID for that group | no |
-  | `failed` | stopped before the send command ran | yes, on the next attempt or with "ส่งอีกครั้ง" |
-  | `unknown` | the send may have reached LINE (timeout, unreadable receipt, crash) | only by hand, after checking the group |
+  | Status    | Meaning                                                             | Sent again?                                |
+  | --------- | ------------------------------------------------------------------- | ------------------------------------------ |
+  | `sent`    | LINE returned a message ID for that group                           | no                                         |
+  | `failed`  | stopped before the send command ran                                 | yes, on the next attempt or with "ส่งอีกครั้ง" |
+  | `unknown` | the send may have reached LINE (timeout, unreadable receipt, crash) | only by hand, after checking the group     |
 
 - **Pacing.** LINEJS CLI calls run one at a time, with a 1.2 s gap between groups.
 - **Local-only API.** The server listens on `127.0.0.1` only. The API also refuses requests whose Host or Origin is not this machine, so other websites cannot use your LINE account through it.
 
-## Tests
+## Checks
 
 ```sh
-pnpm test                                  # unit + service tests (in-memory repositories)
-TEST_DATABASE_URL=postgres://… pnpm test   # also runs the TypeORM repositories against a real, throwaway PostgreSQL
+pnpm check        # lint (ESLint, strict) + format:check (Prettier) + typecheck + tests — also the pre-push hook
+pnpm test         # unit + service tests (in-memory repositories)
+TEST_DATABASE_URL=postgres://… pnpm test   # also the TypeORM repositories against a real, throwaway PostgreSQL
+E2E_DATABASE_URL=postgres://… pnpm test:e2e # Playwright journeys against the built app, LINE faked (wipes that database)
 ```
+
+CI (`.github/workflows/ci.yml`) runs all of the above on every push and pull request, with PostgreSQL 17 as a service.
+
+## Live updates
+
+The console listens to `GET /api/events` (server-sent events). The server announces only _what_ changed (`deliveries`, `schedules`, `account`), and the page then reloads that part. If the stream drops, the browser reconnects by itself and the page polls every 60 s until it does. The LINE session is checked every 10 minutes, so an expired session shows a warning before a round is due. The account's profile picture comes from LINE's CDN; only its path is read from the cached profile.
 
 ## Notes
 
