@@ -1,0 +1,173 @@
+// Test wiring: real services and adapters, with doubles only at the edges (fake LINE, in-memory repositories).
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Test } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
+import { AppModule, httpProviders } from '../dist/app.module.js';
+import { EventsModule } from '../dist/modules/events/events.module.js';
+import { FakeLineGateway } from '../dist/modules/line/gateway/fake-line.gateway.js';
+import { LineModule } from '../dist/modules/line/line.module.js';
+import { LineGateway } from '../dist/modules/line/port/line-gateway.port.js';
+import { SendLineMessageService } from '../dist/modules/line/service/send-line-message.service.js';
+import { VerifyLineSessionService } from '../dist/modules/line/service/verify-line-session.service.js';
+import { LineModuleGateway } from '../dist/modules/schedule/gateway/line-module.gateway.js';
+import { DeliveryJournal } from '../dist/modules/schedule/port/delivery-journal.port.js';
+import { ScheduleRepository } from '../dist/modules/schedule/port/schedule-repository.port.js';
+import { InMemoryDeliveryJournal } from '../dist/modules/schedule/repository/in-memory-delivery-journal.repository.js';
+import { InMemoryScheduleRepository } from '../dist/modules/schedule/repository/in-memory-schedule.repository.js';
+import { ScheduleModule } from '../dist/modules/schedule/schedule.module.js';
+import { DispatchService } from '../dist/modules/schedule/service/dispatch-deliveries.service.js';
+import { AppConfig } from '../dist/shared/config/app-config.js';
+import { ConfigModule } from '../dist/shared/config/config.module.js';
+import { ChangeFeed } from '../dist/shared/events/change-feed.js';
+
+export { BeforeSendError } from '../dist/modules/line/model/line.errors.js';
+
+export const group = (n) => 'c' + String(n).padStart(32, '0');
+
+/** The schedule module's send path over the fake LINE account: connected, instant sends, no pause. */
+export function setup({
+  schedules = new InMemoryScheduleRepository(),
+  journal = new InMemoryDeliveryJournal(),
+} = {}) {
+  // `line.verifyError` / `line.sendError(groupId)` decide failures.
+  const line = new FakeLineGateway({ sendDelayMs: 0 });
+  line.connect();
+  const events = new ChangeFeed();
+  const messenger = new LineModuleGateway(
+    new VerifyLineSessionService(line),
+    new SendLineMessageService(line),
+  );
+  const dispatch = new DispatchService(messenger, journal, events);
+  dispatch.pauseMs = 0;
+  return { line, events, schedules, journal, dispatch };
+}
+
+export const input = (over = {}) => ({
+  name: 'รอบเช้า',
+  time: '08:00',
+  days: [1, 2, 3, 4, 5],
+  enabled: true,
+  targets: [1, 2, 3].map((n) => ({
+    groupId: group(n),
+    groupName: 'เขต ' + n,
+    message: 'เคส {เลขที่} ถึง {กลุ่ม} รอบ {รอบ} {เวลา}',
+  })),
+  ...over,
+});
+
+export const run = async (dispatch, claims) => {
+  const r = await dispatch.deliver(claims);
+  await r.done;
+  return r;
+};
+
+/** Polls until `check` is true (async work started by a request), failing after `ms`. */
+export async function until(check, ms = 5000) {
+  const end = Date.now() + ms;
+  while (!(await check())) {
+    if (Date.now() > end) throw new Error('timed out waiting');
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+/** Collects the change feed's events (pings left out). */
+export function recorder(events = new ChangeFeed()) {
+  const seen = [];
+  const sub = events.stream().subscribe((e) => {
+    if (e.type !== 'ping') seen.push(e.type);
+  });
+  return { events, seen, stop: () => sub.unsubscribe() };
+}
+
+const config = (databaseUrl) =>
+  new AppConfig(
+    databaseUrl ?? 'postgres://unused',
+    0,
+    '/nonexistent',
+    mkdtempSync(join(tmpdir(), 'linejs-autosend-test-')),
+    true,
+    5,
+    {},
+  );
+
+/**
+ * The app on a random loopback port with only LINE faked (fast QR → PIN steps, no pause between groups).
+ * `databaseUrl` given: the whole AppModule on that PostgreSQL. Omitted: the feature modules with in-memory
+ * repositories, so the HTTP contract is checked on every run without a database.
+ */
+export async function startApi(databaseUrl) {
+  const line = new FakeLineGateway({ stepMs: 5, sendDelayMs: 0 });
+  let builder = databaseUrl
+    ? Test.createTestingModule({ imports: [AppModule] })
+    : Test.createTestingModule({
+        imports: [ConfigModule, EventsModule, LineModule, ScheduleModule],
+        providers: httpProviders,
+      })
+        .overrideProvider(ScheduleRepository)
+        .useValue(new InMemoryScheduleRepository())
+        .overrideProvider(DeliveryJournal)
+        .useValue(new InMemoryDeliveryJournal());
+  builder = builder
+    .overrideProvider(AppConfig)
+    .useValue(config(databaseUrl))
+    .overrideProvider(LineGateway)
+    .useValue(line);
+  const app = (await builder.compile()).createNestApplication({ logger: false });
+  app.get(DispatchService).pauseMs = 0;
+  await app.listen(0, '127.0.0.1');
+  const base = `http://127.0.0.1:${app.getHttpServer().address().port}`;
+  const send =
+    (method) =>
+    (path, body, headers = {}) =>
+      fetch(base + path, {
+        method,
+        headers: body === undefined ? headers : { 'content-type': 'application/json', ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+  const api = {
+    line,
+    app,
+    get: (path, headers) => send('GET')(path, undefined, headers),
+    post: send('POST'),
+    put: send('PUT'),
+    del: send('DELETE'),
+    /** Empties the database and disconnects the fake account (PostgreSQL mode, between tests). */
+    async reset() {
+      await app.get(DataSource).query('TRUNCATE deliveries, schedule_targets, schedules RESTART IDENTITY');
+      await api.post('/api/line/logout');
+      line.cancelLogin();
+      line.cancelLogin();
+    },
+    async connect() {
+      await api.post('/api/line/login');
+      await until(async () => (await (await api.get('/api/line/login')).json()).step === 'done');
+    },
+    /** Opens the event stream, runs `work`, and returns the first event of `type`. */
+    async events(work, type) {
+      const controller = new AbortController();
+      const res = await fetch(base + '/api/events', { signal: controller.signal });
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      await work();
+      let text = '';
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          text += value;
+          const block = text.split('\n\n').find((b) => b.includes(`event: ${type}`));
+          if (block) {
+            const field = (name) => block.match(new RegExp(`^${name}: (.*)$`, 'm'))?.[1];
+            return { event: field('event'), data: field('data') };
+          }
+        }
+      } finally {
+        controller.abort();
+      }
+      return null;
+    },
+    close: () => app.close(),
+  };
+  return api;
+}

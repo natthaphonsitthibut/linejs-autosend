@@ -1,5 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
-import { DomainError, DomainErrorKind } from '../errors/domain-error';
+import { DomainError, DomainErrorKind } from '#shared/errors/domain-error.js';
 
 const status: Record<DomainErrorKind, HttpStatus> = {
   bad_request: HttpStatus.BAD_REQUEST,

@@ -1,12 +1,23 @@
 {
   "name": "@linejs-autosend/api",
   "private": true,
+  "type": "module",
+  "imports": {
+    "#modules/*": {
+      "types": "./src/modules/*",
+      "default": "./dist/modules/*"
+    },
+    "#shared/*": {
+      "types": "./src/shared/*",
+      "default": "./dist/shared/*"
+    }
+  },
   "scripts": {
     "build": "rm -rf dist && tsc -p .",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "dev": "pnpm build && node --env-file-if-exists=../../.env dist/main.js",
-    "test": "pnpm build && node --env-file-if-exists=../../.env --test --test-concurrency=1 test/*.test.cjs",
-    "typeorm": "node --env-file-if-exists=../../.env node_modules/typeorm/cli.js -d dist/database/data-source.js",
+    "test": "pnpm build && node --env-file-if-exists=../../.env --test --test-concurrency=1 test/*.test.mjs",
+    "typeorm": "node --env-file-if-exists=../../.env node_modules/typeorm/cli.js -d dist/shared/database/data-source.js",
     "migration:run": "pnpm typeorm migration:run",
     "migration:revert": "pnpm typeorm migration:revert",
     "line": "line --profile ./runtime/line-session.json",

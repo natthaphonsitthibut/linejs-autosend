@@ -54,14 +54,28 @@ export default defineConfig(
   },
 
   // Nest needs runtime classes for DI tokens and decorator metadata: type-only imports would erase them.
+  // Across folders the API imports through #modules/* and #shared/* (package.json "imports"), never "../".
   {
     files: ['apps/api/src/**/*.ts'],
-    rules: { '@typescript-eslint/consistent-type-imports': 'off' },
+    rules: {
+      '@typescript-eslint/consistent-type-imports': 'off',
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^\\.\\./',
+              message: 'Import across folders with #modules/… or #shared/…, not ../',
+            },
+          ],
+        },
+      ],
+    },
   },
 
   // In-memory and fake adapters implement async ports with synchronous bodies on purpose.
   {
-    files: ['apps/api/src/repository/in-memory-*.ts', 'apps/api/src/gateway/fake-*.ts'],
+    files: ['apps/api/src/modules/*/repository/in-memory-*.ts', 'apps/api/src/modules/*/gateway/fake-*.ts'],
     rules: { '@typescript-eslint/require-await': 'off' },
   },
 
@@ -82,7 +96,7 @@ export default defineConfig(
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
   },
 
-  // Node test files (CommonJS).
+  // CommonJS scripts.
   {
     files: ['**/*.cjs'],
     extends: [eslint.configs.recommended],

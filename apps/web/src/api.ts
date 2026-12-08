@@ -1,6 +1,6 @@
-import type { Delivery } from '../../api/src/model/delivery';
-import type { ScheduleInput, ScheduleView, Target } from '../../api/src/model/schedule';
-import type { Group, LoginState } from '../../api/src/port/line';
+import type { Group, LoginState } from '../../api/src/modules/line/model/account';
+import type { Delivery } from '../../api/src/modules/schedule/model/delivery';
+import type { ScheduleInput, ScheduleView, Target } from '../../api/src/modules/schedule/model/schedule';
 
 export type { Delivery, Group, LoginState, ScheduleInput, ScheduleView, Target };
 export interface SessionState {
