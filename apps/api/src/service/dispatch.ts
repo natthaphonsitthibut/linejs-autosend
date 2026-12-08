@@ -3,21 +3,41 @@ import { Claim, Trigger } from '../model/delivery';
 import { render, Schedule, Target, ticket } from '../model/schedule';
 import { BeforeSendError, LineGateway } from '../port/line';
 import { DeliveryJournal } from '../port/store';
+import { Events } from './events';
 
-export type Occurrence = { runKey: string; date: string; time: string; trigger: Trigger };
+export interface Occurrence {
+  runKey: string;
+  date: string;
+  time: string;
+  trigger: Trigger;
+}
 
 @Injectable()
 export class DispatchService {
   /** Gap between groups in one round, to stay well under LINE's rate limits. */
   pauseMs = 1200;
-  constructor(private readonly line: LineGateway, private readonly journal: DeliveryJournal) {}
+  constructor(
+    private readonly line: LineGateway,
+    private readonly journal: DeliveryJournal,
+    private readonly events?: Events,
+  ) {}
 
   claims(schedule: Pick<Schedule, 'id' | 'name'> | null, targets: Target[], at: Occurrence): Claim[] {
     const name = schedule?.name ?? 'การส่งทดสอบ';
     return targets.map((t, i) => ({
-      runKey: at.runKey, scheduleId: schedule?.id ?? null, scheduleName: name, trigger: at.trigger,
-      groupId: t.groupId, groupName: t.groupName,
-      body: render(t.message, { date: at.date, time: at.time, schedule: name, group: t.groupName, ticket: ticket(schedule?.id ?? null, at.date, at.time, i) }),
+      runKey: at.runKey,
+      scheduleId: schedule?.id ?? null,
+      scheduleName: name,
+      trigger: at.trigger,
+      groupId: t.groupId,
+      groupName: t.groupName,
+      body: render(t.message, {
+        date: at.date,
+        time: at.time,
+        schedule: name,
+        group: t.groupName,
+        ticket: ticket(schedule?.id ?? null, at.date, at.time, i),
+      }),
     }));
   }
 
@@ -28,24 +48,44 @@ export class DispatchService {
   async deliver(items: Claim[]): Promise<{ claimed: number; done: Promise<void> }> {
     const claimed: Claim[] = [];
     for (const c of items) if (await this.journal.claim(c)) claimed.push(c);
+    if (claimed.length) this.events?.emit('deliveries');
     return { claimed: claimed.length, done: claimed.length ? this.send(claimed) : Promise.resolve() };
   }
 
   private async send(claimed: Claim[]) {
-    try { await this.line.verify(); }
-    catch {
-      for (const c of claimed) await this.journal.finish(c.runKey, c.groupId, 'failed', null, 'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหมดอายุ');
+    try {
+      await this.line.verify();
+    } catch {
+      for (const c of claimed)
+        await this.journal.finish(
+          c.runKey,
+          c.groupId,
+          'failed',
+          null,
+          'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหมดอายุ',
+        );
+      this.events?.emit('deliveries');
+      this.events?.emit('account');
       return;
     }
     for (const [i, c] of claimed.entries()) {
-      if (i && this.pauseMs) await new Promise(r => setTimeout(r, this.pauseMs));
+      if (i && this.pauseMs) await new Promise((r) => setTimeout(r, this.pauseMs));
       try {
         const id = await this.line.send(c.groupId, c.body);
         await this.journal.finish(c.runKey, c.groupId, 'sent', id, null);
       } catch (error) {
-        if (error instanceof BeforeSendError) await this.journal.finish(c.runKey, c.groupId, 'failed', null, 'ระบบยังไม่ได้ส่งข้อความ');
-        else await this.journal.finish(c.runKey, c.groupId, 'unknown', null, 'ไม่ได้รับการยืนยันจาก LINE โปรดตรวจสอบในกลุ่มก่อนส่งอีกครั้ง');
+        if (error instanceof BeforeSendError)
+          await this.journal.finish(c.runKey, c.groupId, 'failed', null, 'ระบบยังไม่ได้ส่งข้อความ');
+        else
+          await this.journal.finish(
+            c.runKey,
+            c.groupId,
+            'unknown',
+            null,
+            'ไม่ได้รับการยืนยันจาก LINE โปรดตรวจสอบในกลุ่มก่อนส่งอีกครั้ง',
+          );
       }
+      this.events?.emit('deliveries');
     }
   }
 }

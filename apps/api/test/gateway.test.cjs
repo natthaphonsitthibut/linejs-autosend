@@ -9,7 +9,7 @@ const { group } = require('./support.cjs');
 
 function cli(answers) {
   const calls = [];
-  const invoke = async args => {
+  const invoke = async (args) => {
     calls.push(args);
     const key = args.slice(0, 2).join(' ');
     const answer = typeof answers[key] === 'function' ? answers[key](args) : answers[key];
@@ -20,12 +20,24 @@ function cli(answers) {
 }
 function fakeChild() {
   const child = new EventEmitter();
-  child.stdout = new PassThrough(); child.stderr = new PassThrough();
-  child.kill = () => { child.emit('close', null); return true; };
+  child.stdout = new PassThrough();
+  child.stderr = new PassThrough();
+  child.kill = () => {
+    child.emit('close', null);
+    return true;
+  };
   return child;
 }
-const tick = () => new Promise(r => setImmediate(r));
-const qrText = ['', '████  ██', '██  ████', '', 'Scan this URL with LINE:', 'https://line.me/R/au/lgn/sq/abc', ''].join('\n');
+const tick = () => new Promise((r) => setImmediate(r));
+const qrText = [
+  '',
+  '████  ██',
+  '██  ████',
+  '',
+  'Scan this URL with LINE:',
+  'https://line.me/R/au/lgn/sq/abc',
+  '',
+].join('\n');
 
 test('every CLI call uses the plain LINE endpoint, not the encrypted gateway', () => {
   assert.ok(cliArgs('/x/line-session.json').includes('--no-legy-encrypted'));
@@ -35,7 +47,10 @@ test('every CLI call uses the plain LINE endpoint, not the encrypted gateway', (
 test('reads the QR grid, URL and then the PIN from login output', () => {
   const scan = readLoginOutput(qrText);
   assert.equal(scan.url, 'https://line.me/R/au/lgn/sq/abc');
-  assert.deepEqual(scan.qr, [[true, true, false, true], [true, false, true, true]]);
+  assert.deepEqual(scan.qr, [
+    [true, true, false, true],
+    [true, false, true, true],
+  ]);
   assert.equal(scan.pin, undefined);
   assert.equal(readLoginOutput(qrText + '\nEnter this PIN in the LINE app:\n  123456\n').pin, '123456');
 });
@@ -71,8 +86,14 @@ test('login moves scan → pin → done and keeps no session output', async () =
 });
 
 test('a failed login shows the CLI reason without URLs or tokens', async () => {
-  const err = '{"error":{"code":"AUTH_FAILED","message":"LINE authentication failed: rejected https://line.me/x?t=abc token ' + 'A'.repeat(40) + '"}}\n';
-  assert.equal(loginFailure(qrText + err), 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ (AUTH_FAILED: LINE authentication failed: rejected [url] token […])');
+  const err =
+    '{"error":{"code":"AUTH_FAILED","message":"LINE authentication failed: rejected https://line.me/x?t=abc token ' +
+    'A'.repeat(40) +
+    '"}}\n';
+  assert.equal(
+    loginFailure(qrText + err),
+    'เชื่อมต่อบัญชี LINE ไม่สำเร็จ (AUTH_FAILED: LINE authentication failed: rejected [url] token […])',
+  );
   assert.equal(loginFailure('garbage'), 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ โปรดลองอีกครั้ง');
   const child = fakeChild();
   const g = new LinejsGateway(cli({}).invoke, () => child);
@@ -82,7 +103,10 @@ test('a failed login shows the CLI reason without URLs or tokens', async () => {
   await tick();
   child.emit('close', 1);
   await tick();
-  assert.deepEqual(g.loginState(), { step: 'failed', reason: 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ (TIMEOUT: Request timed out)' });
+  assert.deepEqual(g.loginState(), {
+    step: 'failed',
+    reason: 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ (TIMEOUT: Request timed out)',
+  });
 });
 
 test('a cancelled or failed login reports failure', async () => {
@@ -98,44 +122,105 @@ test('a cancelled or failed login reports failure', async () => {
 });
 
 test('groups lists only group chats, sorted by name', async () => {
-  const g = new LinejsGateway(cli({ 'chats list': { chats: [
-    { mid: group(2), name: 'ข' }, { mid: 'u' + '1'.repeat(32), name: 'friend' }, { mid: group(1), name: 'ก' }, { mid: 'r123', name: 'room' },
-  ] } }).invoke, fakeChild);
-  assert.deepEqual(await g.groups(), [{ id: group(1), name: 'ก' }, { id: group(2), name: 'ข' }]);
+  const g = new LinejsGateway(
+    cli({
+      'chats list': {
+        chats: [
+          { mid: group(2), name: 'ข' },
+          { mid: 'u' + '1'.repeat(32), name: 'friend' },
+          { mid: group(1), name: 'ก' },
+          { mid: 'r123', name: 'room' },
+        ],
+      },
+    }).invoke,
+    fakeChild,
+  );
+  assert.deepEqual(await g.groups(), [
+    { id: group(1), name: 'ก' },
+    { id: group(2), name: 'ข' },
+  ]);
 });
 
 test('verify fails before sending when the session is not valid', async () => {
-  for (const status of [{ authenticated: true, verified: false }, { authenticated: false }, new Error('exit 1')]) {
+  for (const status of [
+    { authenticated: true, verified: false },
+    { authenticated: false },
+    new Error('exit 1'),
+  ]) {
     const g = new LinejsGateway(cli({ 'auth status': status }).invoke, fakeChild);
     await assert.rejects(g.verify(), BeforeSendError);
   }
 });
 
 test('send passes the text as one --text= argument and checks the receipt', async () => {
-  const c = cli({ 'chats send': args => ({ ok: true, message: { id: 'm1', to: args[2] } }) });
+  const c = cli({ 'chats send': (args) => ({ ok: true, message: { id: 'm1', to: args[2] } }) });
   const g = new LinejsGateway(c.invoke, fakeChild);
   assert.equal(await g.send(group(1), '- เริ่มด้วยขีด'), 'm1');
   assert.deepEqual(c.calls[0], ['chats', 'send', group(1), '--text=- เริ่มด้วยขีด']);
-  for (const reply of [{ ok: true, message: { id: 'm1', to: group(2) } }, { ok: true, message: {} }, { ok: false }, new Error('timeout')]) {
+  for (const reply of [
+    { ok: true, message: { id: 'm1', to: group(2) } },
+    { ok: true, message: {} },
+    { ok: false },
+    new Error('timeout'),
+  ]) {
     const g2 = new LinejsGateway(cli({ 'chats send': reply }).invoke, fakeChild);
-    await assert.rejects(g2.send(group(1), 'hi'), e => !(e instanceof BeforeSendError));
+    await assert.rejects(g2.send(group(1), 'hi'), (e) => !(e instanceof BeforeSendError));
   }
   await assert.rejects(g.send('not-a-group', 'hi'), BeforeSendError);
 });
 
 test('CLI calls run one at a time', async () => {
-  let running = 0, peak = 0;
-  const invoke = async () => { running++; peak = Math.max(peak, running); await tick(); running--; return { ok: true, message: { id: 'x', to: group(1) } }; };
+  let running = 0,
+    peak = 0;
+  const invoke = async () => {
+    running++;
+    peak = Math.max(peak, running);
+    await tick();
+    running--;
+    return { ok: true, message: { id: 'x', to: group(1) } };
+  };
   const g = new LinejsGateway(invoke, fakeChild);
   await Promise.all([g.send(group(1), 'a'), g.send(group(1), 'b'), g.send(group(1), 'c')]);
   assert.equal(peak, 1);
 });
 
 test('the API answers only this machine', () => {
-  const req = (addr, host, origin) => ({ socket: { remoteAddress: addr }, headers: { host, ...(origin ? { origin } : {}) } });
+  const req = (addr, host, origin) => ({
+    socket: { remoteAddress: addr },
+    headers: { host, ...(origin ? { origin } : {}) },
+  });
   assert.ok(isLocal(req('127.0.0.1', '127.0.0.1:4314')));
   assert.ok(isLocal(req('::1', 'localhost:4200', 'http://localhost:4200')));
   assert.ok(!isLocal(req('192.168.1.5', '127.0.0.1:4314')));
   assert.ok(!isLocal(req('127.0.0.1', 'evil.example:4314')));
   assert.ok(!isLocal(req('127.0.0.1', '127.0.0.1:4314', 'https://evil.example')));
+});
+
+test('account carries the LINE profile picture only — never phone or e-mail — and reads it once per login', async () => {
+  const c = cli({
+    'auth status': { authenticated: true, displayName: 'Owner', mid: 'u' + '1'.repeat(32) },
+    'profile get': {
+      displayName: 'Owner',
+      picturePath: '/0hAbC-12_x',
+      phone: '+66 81 000 0000',
+      email: 'x@example.com',
+    },
+  });
+  const g = new LinejsGateway(c.invoke, fakeChild);
+  const a = await g.account();
+  assert.deepEqual(a, {
+    loggedIn: true,
+    displayName: 'Owner',
+    pictureUrl: 'https://profile.line-scdn.net/0hAbC-12_x/preview',
+  });
+  await g.account();
+  assert.equal(c.calls.filter((x) => x[0] === 'profile').length, 1);
+});
+
+test('a picture path that is not a plain path is ignored', async () => {
+  const c = cli({
+    'auth status': { authenticated: true, displayName: 'Owner', mid: 'u1' },
+    'profile get': { picturePath: '//evil.example/x' },
+  });
+  assert.equal((await new LinejsGateway(c.invoke, fakeChild).account()).pictureUrl, null);
 });

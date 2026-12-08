@@ -6,9 +6,22 @@
  */
 export type DeliveryStatus = 'sending' | 'sent' | 'failed' | 'unknown';
 export type Trigger = 'schedule' | 'manual';
-export type Delivery = {
-  id: number; runKey: string; scheduleId: number | null; scheduleName: string; trigger: Trigger;
-  groupId: string; groupName: string; body: string; status: DeliveryStatus;
-  receipt: string | null; note: string | null; createdAt: string; updatedAt: string;
-};
-export type Claim = Pick<Delivery, 'runKey' | 'scheduleId' | 'scheduleName' | 'trigger' | 'groupId' | 'groupName' | 'body'>;
+export interface Delivery {
+  id: number;
+  runKey: string;
+  scheduleId: number | null;
+  scheduleName: string;
+  trigger: Trigger;
+  groupId: string;
+  groupName: string;
+  body: string;
+  status: DeliveryStatus;
+  receipt: string | null;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export type Claim = Pick<
+  Delivery,
+  'runKey' | 'scheduleId' | 'scheduleName' | 'trigger' | 'groupId' | 'groupName' | 'body'
+>;

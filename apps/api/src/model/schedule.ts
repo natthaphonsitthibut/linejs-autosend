@@ -1,5 +1,15 @@
-export type Target = { groupId: string; groupName: string; message: string };
-export type ScheduleInput = { name: string; time: string; days: number[]; enabled: boolean; targets: Target[] };
+export interface Target {
+  groupId: string;
+  groupName: string;
+  message: string;
+}
+export interface ScheduleInput {
+  name: string;
+  time: string;
+  days: number[];
+  enabled: boolean;
+  targets: Target[];
+}
 export type Schedule = ScheduleInput & { id: number; updatedAt: string };
 export type ScheduleView = Schedule & { nextRun: string | null };
 
@@ -18,15 +28,19 @@ export function isGroupId(value: unknown): value is string {
 export function readSchedule(value: unknown): ScheduleInput {
   const input = record(value);
   const name = typeof input.name === 'string' ? input.name.trim() : '';
-  if (!name || name.length > limits.name) throw new InvalidSchedule('กรุณาระบุชื่อรอบการส่ง ความยาวไม่เกิน ' + limits.name + ' ตัวอักษร');
+  if (!name || name.length > limits.name)
+    throw new InvalidSchedule(`กรุณาระบุชื่อรอบการส่ง ความยาวไม่เกิน ${limits.name} ตัวอักษร`);
   const time = typeof input.time === 'string' ? input.time : '';
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new InvalidSchedule('กรุณาระบุเวลาส่งให้ถูกต้อง');
   const days = Array.isArray(input.days) ? [...new Set(input.days)].sort() : [];
-  if (!days.length || !days.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) throw new InvalidSchedule('กรุณาเลือกวันที่ส่งอย่างน้อย 1 วัน');
+  if (!days.length || !days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6))
+    throw new InvalidSchedule('กรุณาเลือกวันที่ส่งอย่างน้อย 1 วัน');
   if (typeof input.enabled !== 'boolean') throw new InvalidSchedule('กรุณาระบุสถานะการใช้งาน');
   const targets = Array.isArray(input.targets) ? input.targets.map(readTarget) : [];
-  if (!targets.length || targets.length > limits.targets) throw new InvalidSchedule('กรุณาเลือกกลุ่มปลายทาง 1–' + limits.targets + ' กลุ่ม');
-  if (new Set(targets.map(t => t.groupId)).size !== targets.length) throw new InvalidSchedule('ไม่สามารถเลือกกลุ่มเดียวกันซ้ำในรอบการส่งเดียวกัน');
+  if (!targets.length || targets.length > limits.targets)
+    throw new InvalidSchedule(`กรุณาเลือกกลุ่มปลายทาง 1–${limits.targets} กลุ่ม`);
+  if (new Set(targets.map((t) => t.groupId)).size !== targets.length)
+    throw new InvalidSchedule('ไม่สามารถเลือกกลุ่มเดียวกันซ้ำในรอบการส่งเดียวกัน');
   return { name, time, days: days as number[], enabled: input.enabled, targets };
 }
 function readTarget(value: unknown): Target {
@@ -35,45 +49,86 @@ function readTarget(value: unknown): Target {
   const groupName = typeof t.groupName === 'string' ? t.groupName.trim().slice(0, 200) : '';
   const message = typeof t.message === 'string' ? t.message.replace(/\r\n/g, '\n') : '';
   if (!message.trim() || message.length > limits.message) {
-    throw new InvalidSchedule('กรุณาระบุข้อความสำหรับกลุ่ม ' + (groupName || t.groupId) + ' ความยาวไม่เกิน ' + limits.message.toLocaleString('en-US') + ' ตัวอักษร');
+    throw new InvalidSchedule(
+      'กรุณาระบุข้อความสำหรับกลุ่ม ' +
+        (groupName || t.groupId) +
+        ' ความยาวไม่เกิน ' +
+        limits.message.toLocaleString('en-US') +
+        ' ตัวอักษร',
+    );
   }
   return { groupId: t.groupId, groupName, message };
 }
 function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
-const thaiDate = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'long', year: 'numeric' });
+const thaiDate = new Intl.DateTimeFormat('th-TH', {
+  timeZone: 'Asia/Bangkok',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
 const thaiWeekday = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long' });
 export const placeholders = ['เลขที่', 'วันที่', 'วัน', 'เวลา', 'รอบ', 'กลุ่ม'] as const;
 /** Ticket number unique per round occurrence and group position, e.g. TK-20261208-0800-1-03. */
 export function ticket(scheduleId: number | null, date: string, time: string, position: number) {
-  return ['TK', date.replaceAll('-', ''), time.replace(':', ''), scheduleId ?? 'M', String(position + 1).padStart(2, '0')].join('-');
+  return [
+    'TK',
+    date.replaceAll('-', ''),
+    time.replace(':', ''),
+    scheduleId ?? 'M',
+    String(position + 1).padStart(2, '0'),
+  ].join('-');
 }
 /** Fills {เลขที่} {วันที่} {วัน} {เวลา} {รอบ} {กลุ่ม}; anything else stays as typed. */
-export function render(message: string, at: { date: string; time: string; schedule: string; group: string; ticket: string }) {
+export function render(
+  message: string,
+  at: { date: string; time: string; schedule: string; group: string; ticket: string },
+) {
   const day = new Date(at.date + 'T12:00:00+07:00');
   const values: Record<string, string> = {
-    'เลขที่': at.ticket, 'วันที่': thaiDate.format(day), 'วัน': thaiWeekday.format(day), 'เวลา': at.time, 'รอบ': at.schedule, 'กลุ่ม': at.group,
+    เลขที่: at.ticket,
+    วันที่: thaiDate.format(day),
+    วัน: thaiWeekday.format(day),
+    เวลา: at.time,
+    รอบ: at.schedule,
+    กลุ่ม: at.group,
   };
   return message.replace(/\{(เลขที่|วันที่|วัน|เวลา|รอบ|กลุ่ม)\}/g, (_, key: string) => values[key]);
 }
 
 const bangkok = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  timeZone: 'Asia/Bangkok',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
 });
 /** Bangkok calendar date and time for an instant. */
 export function bangkokParts(now: Date) {
-  const p = Object.fromEntries(bangkok.formatToParts(now).map(x => [x.type, x.value]));
+  const p = Object.fromEntries(bangkok.formatToParts(now).map((x) => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
-export function weekday(date: string) { return new Date(date + 'T12:00:00+07:00').getUTCDay(); }
-export function instant(date: string, time: string) { return new Date(`${date}T${time}:00+07:00`); }
+export function weekday(date: string) {
+  return new Date(date + 'T12:00:00+07:00').getUTCDay();
+}
+export function instant(date: string, time: string) {
+  return new Date(`${date}T${time}:00+07:00`);
+}
 function addDays(date: string, n: number) {
   return bangkokParts(new Date(instant(date, '12:00').getTime() + n * 86_400_000)).date;
 }
 
-export type Due = { date: string; time: string; runKey: string };
+export interface Due {
+  date: string;
+  time: string;
+  runKey: string;
+}
 /** The round occurrence that should go out now, if any (within the grace window and set before it was due). */
 export function dueOccurrence(s: Schedule, now: Date): Due | null {
   if (!s.enabled) return null;

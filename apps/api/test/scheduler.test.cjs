@@ -23,7 +23,10 @@ test('fires at the set Bangkok minute and only once across repeated polls', asyn
 
 test('overlapping polls in the same minute still send once', async () => {
   const { scheduler, line } = await world();
-  const runs = await Promise.all([scheduler.tick(new Date('2026-12-08T01:00:00Z')), scheduler.tick(new Date('2026-12-08T01:00:05Z'))]);
+  const runs = await Promise.all([
+    scheduler.tick(new Date('2026-12-08T01:00:00Z')),
+    scheduler.tick(new Date('2026-12-08T01:00:05Z')),
+  ]);
   await Promise.all(runs.flat());
   assert.equal(line.sent.length, 3);
 });
@@ -59,7 +62,14 @@ test('disabled rounds and days not chosen do not fire', async () => {
 
 test('a manual send of the round does not stop or double the scheduled one', async () => {
   const w = await world();
-  const manual = await w.dispatch.deliver(w.dispatch.claims(w.s, w.s.targets, { runKey: 'm-1', date: '2026-12-08', time: '07:58', trigger: 'manual' }));
+  const manual = await w.dispatch.deliver(
+    w.dispatch.claims(w.s, w.s.targets, {
+      runKey: 'm-1',
+      date: '2026-12-08',
+      time: '07:58',
+      trigger: 'manual',
+    }),
+  );
   await manual.done;
   await tick(w.scheduler, '2026-12-08T01:00:00Z');
   await tick(w.scheduler, '2026-12-08T01:00:20Z');

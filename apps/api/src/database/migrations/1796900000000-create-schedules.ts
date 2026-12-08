@@ -44,7 +44,9 @@ export class CreateSchedules1796900000000 implements MigrationInterface {
         updated_at timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT deliveries_run_group_key UNIQUE (run_key, group_id)
       )`);
-    await queryRunner.query(`CREATE INDEX deliveries_sending_idx ON deliveries (status) WHERE status = 'sending'`);
+    await queryRunner.query(
+      `CREATE INDEX deliveries_sending_idx ON deliveries (status) WHERE status = 'sending'`,
+    );
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {

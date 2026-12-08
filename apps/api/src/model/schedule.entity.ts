@@ -1,4 +1,12 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryColumn,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 // Mirrors migration 1796900000000-create-schedules.
 
@@ -22,7 +30,7 @@ export class ScheduleEntity {
   @Column({ name: 'updated_at', type: 'timestamptz' })
   updatedAt!: Date;
 
-  @OneToMany(() => ScheduleTargetEntity, t => t.schedule, { cascade: true })
+  @OneToMany(() => ScheduleTargetEntity, (t) => t.schedule, { cascade: true })
   targets!: ScheduleTargetEntity[];
 }
 
@@ -43,7 +51,7 @@ export class ScheduleTargetEntity {
   @Column({ name: 'message', type: 'text' })
   message!: string;
 
-  @ManyToOne(() => ScheduleEntity, s => s.targets, { onDelete: 'CASCADE' })
+  @ManyToOne(() => ScheduleEntity, (s) => s.targets, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'schedule_id' })
   schedule!: ScheduleEntity;
 }

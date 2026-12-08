@@ -9,7 +9,8 @@
     "typeorm": "node --env-file-if-exists=../../.env node_modules/typeorm/cli.js -d dist/database/data-source.js",
     "migration:run": "pnpm typeorm migration:run",
     "migration:revert": "pnpm typeorm migration:revert",
-    "line": "line --profile ./runtime/line-session.json"
+    "line": "line --profile ./runtime/line-session.json",
+    "typecheck": "tsc -p . --noEmit"
   },
   "dependencies": {
     "@evex-dev/linejs-cli": "0.1.6",

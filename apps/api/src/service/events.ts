@@ -1,0 +1,20 @@
+import { Injectable, MessageEvent } from '@nestjs/common';
+import { interval, map, merge, Observable, Subject } from 'rxjs';
+
+export type Change = 'deliveries' | 'schedules' | 'account';
+
+/** In-process change feed for the console (server-sent events). Carries only what changed, never data. */
+@Injectable()
+export class Events {
+  private readonly changes = new Subject<Change>();
+  emit(change: Change) {
+    this.changes.next(change);
+  }
+  stream(): Observable<MessageEvent> {
+    // A comment-like ping every 25 s keeps proxies and the browser from closing an idle stream.
+    return merge(
+      this.changes.pipe(map((type) => ({ type, data: type }))),
+      interval(25_000).pipe(map(() => ({ type: 'ping', data: '' }))),
+    );
+  }
+}

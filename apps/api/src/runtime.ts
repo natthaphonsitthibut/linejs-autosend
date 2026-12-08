@@ -6,7 +6,7 @@ import { cliInvoke, cliSpawn, LinejsGateway, profilePath } from './gateway/linej
 /** Local folder for the LINE session file. Owner-only permissions; never committed. */
 export function dataDir() {
   process.umask(0o077);
-  const directory = resolve(process.env.DATA_DIR || 'runtime');
+  const directory = resolve(process.env.DATA_DIR ?? 'runtime');
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   return directory;
 }

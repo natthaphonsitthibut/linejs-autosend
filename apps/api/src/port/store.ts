@@ -15,7 +15,13 @@ export abstract class DeliveryJournal {
    * `failed`, so two callers can never both send one occurrence to one group.
    */
   abstract claim(claim: Claim): Promise<boolean>;
-  abstract finish(runKey: string, groupId: string, status: Exclude<DeliveryStatus, 'sending'>, receipt: string | null, note: string | null): Promise<void>;
+  abstract finish(
+    runKey: string,
+    groupId: string,
+    status: Exclude<DeliveryStatus, 'sending'>,
+    receipt: string | null,
+    note: string | null,
+  ): Promise<void>;
   abstract started(runKey: string): Promise<boolean>;
   abstract get(id: number): Promise<Delivery | null>;
   abstract recent(limit: number): Promise<Delivery[]>;

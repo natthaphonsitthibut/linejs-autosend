@@ -1,5 +1,12 @@
-export type Account = { loggedIn: boolean; displayName: string | null };
-export type Group = { id: string; name: string };
+export interface Account {
+  loggedIn: boolean;
+  displayName: string | null;
+  pictureUrl: string | null;
+}
+export interface Group {
+  id: string;
+  name: string;
+}
 export type LoginState =
   | { step: 'idle' }
   | { step: 'starting' }

@@ -13,5 +13,10 @@ export function databaseUrl() {
 }
 /** Migrations run on start so the owner never has to type a command; synchronize stays off. */
 export const databaseOptions = (url = databaseUrl()): DataSourceOptions => ({
-  type: 'postgres', url, entities, migrations, migrationsRun: true, synchronize: false,
+  type: 'postgres',
+  url,
+  entities,
+  migrations,
+  migrationsRun: true,
+  synchronize: false,
 });
