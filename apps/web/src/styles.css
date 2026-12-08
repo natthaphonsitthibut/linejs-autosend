@@ -83,7 +83,16 @@
   --shadow-inset-line: inset 0 0 0 1px var(--line-2);
   --shadow-inset-strong: inset 0 0 0 1px var(--ink-3);
   --shadow-thumb: 0 1px 2px oklch(0.2 0.02 272 / 0.25);
+  --shadow-card: 0 1px 2px oklch(0.2 0.02 272 / 0.04), 0 1px 1px oklch(0.2 0.02 272 / 0.02);
+  /* Below this width tables turn into one card per row. */
+  --breakpoint-wide: 56.25rem;
   --color-brand-foreground: var(--brand-ink);
+}
+
+/* Loading placeholder: a soft light sweeping across (helm skeleton). */
+@utility shimmer {
+  background: linear-gradient(90deg, var(--sunken) 0%, var(--hover) 40%, var(--sunken) 80%) 0 0 / 300% 100%;
+  animation: shimmer 1.6s linear infinite;
 }
 
 /* Small buttons carry 14px icons (ng-icon reads its size from this property). */
@@ -429,22 +438,6 @@
   .tabs {
     isolation: isolate;
   }
-  .count {
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 10px;
-    display: inline-grid;
-    place-items: center;
-    background: var(--sunken);
-    color: var(--ink-2);
-    font-size: 0.75rem;
-    font-family: var(--mono);
-  }
-  .count.alert {
-    background: var(--warn-soft);
-    color: var(--warn);
-  }
 
   /* ───────── Page ───────── */
   .page {
@@ -480,27 +473,7 @@
     vertical-align: middle;
   }
 
-  .callout {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 10px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--sunken);
-    color: var(--ink-2);
-    font-size: 0.875rem;
-  }
-  .callout.bad {
-    background: var(--bad-soft);
-    color: var(--bad);
-  }
-  .callout.warn {
-    background: var(--warn-soft);
-    color: var(--warn);
-  }
-  .callout p {
+  [data-slot='alert'] p {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -584,11 +557,7 @@
 
   /* ───────── Tables ───────── */
   .table-wrap {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
     overflow: hidden;
-    box-shadow: var(--card-shadow);
   }
   table {
     width: 100%;
@@ -695,15 +664,6 @@
     color: var(--ink-2);
     margin-left: 6px;
     font-size: 0.8125rem;
-  }
-  .tag {
-    margin-left: 8px;
-    font-size: 0.75rem;
-    color: var(--ink-2);
-    padding: 1px 8px;
-    border-radius: 4px;
-    background: var(--sunken);
-    white-space: nowrap;
   }
   .note {
     display: block;
@@ -846,11 +806,7 @@
 
   /* ───────── Empty & skeleton ───────── */
   .empty {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
     padding: 28px;
-    box-shadow: var(--card-shadow);
   }
   .empty.compact {
     padding: 24px;
@@ -935,11 +891,6 @@
     color: var(--ink-2);
   }
 
-  .skeleton,
-  .skeleton-rows span {
-    background: linear-gradient(90deg, var(--sunken) 0%, var(--hover) 40%, var(--sunken) 80%) 0 0 / 300% 100%;
-    animation: shimmer 1.6s linear infinite;
-  }
   .skeleton-rows {
     display: grid;
     gap: 1px;
@@ -966,9 +917,6 @@
 
   /* ───────── Connect LINE ───────── */
   .connect {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
     padding: 24px 24px 28px;
     display: grid;
     justify-items: center;
@@ -1086,9 +1034,6 @@
       opacity: 0;
       transform: scale(0.97);
     }
-  }
-  .qr-frame.skeleton {
-    box-shadow: none;
   }
   .connect-copy {
     display: grid;
@@ -1211,9 +1156,6 @@
     background: var(--line);
     overflow: hidden;
   }
-  .meter.skeleton {
-    animation-duration: 1.2s;
-  }
   .meter span {
     display: block;
     height: 100%;
@@ -1281,11 +1223,7 @@
     top: 132px;
     display: grid;
     gap: 18px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
     padding: 20px;
-    box-shadow: var(--card-shadow);
   }
   .group-title {
     font-size: 0.9375rem;
@@ -1358,9 +1296,6 @@
     gap: 12px;
   }
   .target {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
     padding: 16px 18px;
     display: grid;
     gap: 10px;
@@ -1373,9 +1308,6 @@
       transform: translateY(6px);
       box-shadow: var(--card-shadow);
     }
-  }
-  .target:focus-within {
-    border-color: var(--line-2);
   }
   .target-head {
     display: flex;
@@ -1562,11 +1494,6 @@
     }
   }
   @media (max-width: 900px) {
-    .table-wrap {
-      border: 0;
-      background: none;
-      overflow: visible;
-    }
     table,
     tbody,
     tr,

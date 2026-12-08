@@ -9,7 +9,7 @@
   </div>
 
   <div class="editor-grid">
-    <aside class="editor-side">
+    <aside hlmCard class="editor-side">
       <h2 class="group-title">ข้อมูลรอบการส่ง</h2>
       <div class="field">
         <label hlmLabel for="round-name">ชื่อรอบการส่ง</label>
@@ -70,7 +70,7 @@
       </div>
 
       @if (error()) {
-      <p class="callout bad" role="alert">{{ error() }}</p>
+      <p hlmAlert variant="destructive">{{ error() }}</p>
       }
       <div class="side-actions">
         <button
@@ -95,7 +95,7 @@
       </div>
 
       @if (!loggedIn()) {
-      <p class="callout">ต้องเชื่อมต่อบัญชี LINE ก่อน จึงจะเลือกกลุ่มปลายทางได้</p>
+      <p hlmAlert role="status">ต้องเชื่อมต่อบัญชี LINE ก่อน จึงจะเลือกกลุ่มปลายทางได้</p>
       } @else {
       <div class="picker">
         <app-group-combobox
@@ -119,14 +119,14 @@
         </button>
       </div>
       @if (groupsError()) {
-      <p class="callout bad">{{ groupsError() }}</p>
+      <p hlmAlert variant="destructive" role="status">{{ groupsError() }}</p>
       } } @if (!targets().length && loggedIn()) {
-      <p class="empty compact muted">ยังไม่มีกลุ่มปลายทาง ค้นหาและเลือกกลุ่มจากช่องด้านบน</p>
+      <p hlmCard class="empty compact muted">ยังไม่มีกลุ่มปลายทาง ค้นหาและเลือกกลุ่มจากช่องด้านบน</p>
       }
 
       <ol class="targets">
         @for (t of targets(); track t.groupId; let i = $index) {
-        <li class="target">
+        <li hlmCard class="target focus-within:border-input">
           <div class="target-head">
             <span class="target-no mono">{{ i + 1 }}</span>
             <h3>{{ t.groupName || t.groupId }}</h3>
@@ -197,7 +197,7 @@
             }
           </div>
           @if (t.note) {
-          <p class="callout bad" role="alert">{{ t.note }}</p>
+          <p hlmAlert variant="destructive">{{ t.note }}</p>
           } @if (t.preview) {
           <div class="preview">
             <span class="preview-label">ตัวอย่างข้อความที่กลุ่มจะได้รับ</span>
