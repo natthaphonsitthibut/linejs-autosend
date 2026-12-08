@@ -1,0 +1,175 @@
+import { ChildProcess, execFile, spawn } from 'node:child_process';
+import { resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { isGroupId } from '../model/schedule';
+import { Account, BeforeSendError, Group, LineGateway, LoginState } from '../port/line';
+
+export type Invoke = (args: string[]) => Promise<unknown>;
+export type Spawn = (args: string[]) => ChildProcess;
+
+const cli = () => require.resolve('@evex-dev/linejs-cli/dist/line.mjs');
+// Only what the CLI needs. Its output carries session data, so it is parsed here and never logged.
+const env = () => ({ HOME: process.env.HOME, PATH: process.env.PATH, LINEJS_NONINTERACTIVE: '1', NO_COLOR: '1' });
+const base = (profile: string) => ['--profile', profile, '--json', '--no-color', '--timeout', '15000'];
+
+export function cliInvoke(profile: string): Invoke {
+  return async args => {
+    const { stdout } = await promisify(execFile)(process.execPath, [cli(), ...base(profile), ...args],
+      { timeout: 30_000, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 * 1024, env: env() });
+    return JSON.parse(stdout);
+  };
+}
+export function cliSpawn(profile: string): Spawn {
+  return args => spawn(process.execPath, [cli(), ...base(profile), ...args], { env: env(), stdio: ['ignore', 'pipe', 'pipe'] });
+}
+export const profilePath = (dataDir: string) => resolve(dataDir, 'line-session.json');
+
+/** Reads the QR (ascii format), its URL and the PIN from what `auth login` writes to stderr so far. */
+export function readLoginOutput(text: string): { qr?: boolean[][]; url?: string; pin?: string } {
+  const lines = text.split('\n').map(l => l.replace(/\r$/, ''));
+  const result: { qr?: boolean[][]; url?: string; pin?: string } = {};
+  lines.forEach((line, i) => {
+    if (line.includes('Scan this URL with LINE')) {
+      const url = lines[i + 1]?.trim();
+      if (url?.startsWith('https://')) {
+        result.url = url;
+        let end = i - 1;
+        while (end >= 0 && !lines[end].trim()) end--;
+        let start = end;
+        while (start >= 0 && lines[start].trim() && /^[█ ]+$/.test(lines[start])) start--;
+        result.qr = qrGrid(lines.slice(start + 1, end + 1));
+        result.pin = undefined;
+      }
+    }
+    if (line.includes('Enter this PIN in the LINE app')) {
+      const pin = lines[i + 1]?.trim();
+      if (pin && /^\d{4,8}$/.test(pin)) result.pin = pin;
+    }
+  });
+  return result;
+}
+/** Module grid cropped to the code itself; the console adds its own quiet zone. */
+function qrGrid(rows: string[]): boolean[][] | undefined {
+  const width = Math.max(0, ...rows.map(r => r.length));
+  const grid = rows.map(r => Array.from({ length: Math.ceil(width / 2) }, (_, c) => r.slice(c * 2, c * 2 + 2) === '██'));
+  const filledRows = grid.map((row, y) => (row.includes(true) ? y : -1)).filter(y => y >= 0);
+  const cols = grid.flatMap(row => row.map((on, x) => (on ? x : -1)).filter(x => x >= 0));
+  if (!filledRows.length) return undefined;
+  const [top, bottom, left, right] = [filledRows[0], filledRows[filledRows.length - 1], Math.min(...cols), Math.max(...cols)];
+  return grid.slice(top, bottom + 1).map(row => row.slice(left, right + 1));
+}
+function record(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+function errorCode(output: string): string | null {
+  try { const code = record(record(JSON.parse(output)).error).code; return typeof code === 'string' ? code : null; }
+  catch { return null; }
+}
+
+export class LinejsGateway extends LineGateway {
+  private queue: Promise<unknown> = Promise.resolve();
+  private login: { state: LoginState; child?: ChildProcess; timer?: NodeJS.Timeout } = { state: { step: 'idle' } };
+
+  constructor(private readonly invoke: Invoke, private readonly spawnCli: Spawn, private readonly loginTimeoutMs = 180_000) {
+    super();
+  }
+
+  /** One CLI process at a time: the profile file holds a request counter that concurrent runs would corrupt. */
+  private serial<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work, work);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  async account(): Promise<Account> {
+    try {
+      // Reads the saved profile only (no network, no counter), so it may run beside a login in progress.
+      const status = record(await this.invoke(['auth', 'status']));
+      const name = typeof status.displayName === 'string' ? status.displayName : null;
+      return { loggedIn: status.authenticated === true, displayName: name };
+    } catch { return { loggedIn: false, displayName: null }; }
+  }
+
+  loginState() { return this.login.state; }
+
+  startLogin(): LoginState {
+    if (this.login.child) return this.login.state;
+    let stderr = '';
+    let stdout = '';
+    this.login = { state: { step: 'starting' } };
+    void this.serial(() => new Promise<void>(done => {
+      const child = this.spawnCli(['auth', 'login', '--qr-format', 'ascii', '--force']);
+      this.login.child = child;
+      this.login.timer = setTimeout(() => this.stopLogin('หมดเวลา กรุณาเริ่มเข้าสู่ระบบใหม่'), this.loginTimeoutMs);
+      child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
+        stderr = (stderr + chunk).slice(-200_000);
+        const seen = readLoginOutput(stderr);
+        if (seen.pin) this.login.state = { step: 'pin', pin: seen.pin };
+        else if (seen.qr && seen.url) this.login.state = { step: 'scan', qr: seen.qr, url: seen.url };
+      });
+      child.stdout?.setEncoding('utf8').on('data', (chunk: string) => { stdout = (stdout + chunk).slice(-200_000); });
+      child.on('close', code => {
+        clearTimeout(this.login.timer);
+        if (this.login.state.step !== 'failed') {
+          if (code === 0) {
+            const account = record(record(safeJson(stdout)).account);
+            this.login.state = { step: 'done', displayName: typeof account.displayName === 'string' ? account.displayName : null };
+          } else {
+            const code = errorCode(stdout);
+            this.login.state = { step: 'failed', reason: code === 'AUTH_FAILED' || !code ? 'เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง' : 'เข้าสู่ระบบไม่สำเร็จ (' + code + ')' };
+          }
+        }
+        this.login.child = undefined;
+        done();
+      });
+      child.on('error', () => this.stopLogin('เปิดตัวเชื่อมต่อ LINE ไม่สำเร็จ'));
+    }));
+    return this.login.state;
+  }
+
+  cancelLogin() { this.stopLogin('ยกเลิกแล้ว'); }
+  private stopLogin(reason: string) {
+    clearTimeout(this.login.timer);
+    if (this.login.child) {
+      this.login.state = { step: 'failed', reason };
+      this.login.child.kill('SIGKILL');
+    }
+  }
+
+  async logout() {
+    await this.serial(() => this.invoke(['auth', 'logout', '--yes'])).catch(() => undefined);
+    this.login = { state: { step: 'idle' } };
+  }
+
+  async groups(): Promise<Group[]> {
+    const result = record(await this.serial(() => this.invoke(['chats', 'list'])));
+    const chats = Array.isArray(result.chats) ? result.chats.map(record) : [];
+    return chats
+      .filter(c => isGroupId(c.mid))
+      .map(c => ({ id: c.mid as string, name: typeof c.name === 'string' && c.name ? c.name : (c.mid as string) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'th'));
+  }
+
+  async verify() {
+    let status: Record<string, unknown>;
+    try { status = record(await this.serial(() => this.invoke(['auth', 'status', '--verify']))); }
+    catch { throw new BeforeSendError('session'); }
+    if (status.verified !== true || status.authenticated !== true) throw new BeforeSendError('session');
+  }
+
+  async send(groupId: string, text: string) {
+    if (!isGroupId(groupId) || !text) throw new BeforeSendError('input');
+    // `--text=` keeps a message that starts with "-" from being read as an option.
+    const result = record(await this.serial(() => this.invoke(['chats', 'send', groupId, '--text=' + text])));
+    const message = record(result.message);
+    if (result.ok !== true || message.to !== groupId || typeof message.id !== 'string' || !message.id.trim()) {
+      throw new Error('receipt');
+    }
+    return message.id;
+  }
+
+  shutdown() { this.stopLogin('ปิดระบบ'); }
+}
+function safeJson(text: string): unknown {
+  try { return JSON.parse(text); } catch { return null; }
+}
