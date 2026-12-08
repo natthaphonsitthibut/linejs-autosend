@@ -1,5 +1,31 @@
-import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, OnDestroy, OnInit, signal, viewChild, viewChildren } from '@angular/core';
-import { AccountStatus, api, ApiError, daysLabel, Delivery, formatStamp, formatWhen, Group, LoginState, ScheduleView, Settings, statusLabel, week } from './api';
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  type OnDestroy,
+  type OnInit,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
+import {
+  type AccountStatus,
+  api,
+  ApiError,
+  daysLabel,
+  type Delivery,
+  formatStamp,
+  formatWhen,
+  type Group,
+  type LoginState,
+  type ScheduleView,
+  type Settings,
+  statusLabel,
+  week,
+} from './api';
 import { NgIcon } from '@ng-icons/core';
 import { Editor } from './editor';
 import { icons } from './icons';
@@ -42,37 +68,62 @@ export class App implements OnInit, OnDestroy {
   /** History rows that arrived after the first load; they get a short highlight. */
   readonly fresh = signal<Set<number>>(new Set());
 
+  /** Hides a profile picture that fails to load, falling back to the generic icon. */
+  readonly pictureFailed = signal(false);
   readonly loggedIn = computed(() => this.account()?.loggedIn === true);
+  /** A saved session that LINE no longer accepts: rounds will fail until the owner reconnects. */
+  readonly expired = computed(() => this.loggedIn() && this.account()?.session.state === 'expired');
+  /** Whether the live change feed is connected (falls back to a slow poll when it is not). */
+  readonly live = signal(false);
+  readonly checking = signal(false);
   readonly loggingIn = computed(() => ['starting', 'scan', 'pin'].includes(this.login().step));
-  readonly sending = computed(() => this.history()?.some(d => d.status === 'sending') ?? false);
-  readonly attention = computed(() => this.history()?.filter(d => d.status === 'failed' || d.status === 'unknown').length ?? 0);
-  readonly editingSchedule = computed(() => { const e = this.editing(); return e === 'new' ? null : e; });
-  readonly activeCount = computed(() => this.schedules()?.filter(s => s.enabled).length ?? 0);
+  readonly sending = computed(() => this.history()?.some((d) => d.status === 'sending') ?? false);
+  readonly attention = computed(
+    () => this.history()?.filter((d) => d.status === 'failed' || d.status === 'unknown').length ?? 0,
+  );
+  readonly editingSchedule = computed(() => {
+    const e = this.editing();
+    return e === 'new' ? null : e;
+  });
+  readonly activeCount = computed(() => this.schedules()?.filter((s) => s.enabled).length ?? 0);
   /** Seconds left on the QR/PIN, ticking once a second while connecting. */
   private readonly now = signal(Date.now());
   readonly loginLeft = computed(() => {
     const l = this.login();
-    return l.step === 'scan' || l.step === 'pin' ? Math.max(0, Math.ceil((Date.parse(l.expiresAt) - this.now()) / 1000)) : null;
+    return l.step === 'scan' || l.step === 'pin'
+      ? Math.max(0, Math.ceil((Date.parse(l.expiresAt) - this.now()) / 1000))
+      : null;
   });
   readonly loginTotal = 180;
-  readonly loginClock = computed(() => { const s = this.loginLeft() ?? 0; return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); });
+  readonly loginClock = computed(() => {
+    const s = this.loginLeft() ?? 0;
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  });
   private ticker?: ReturnType<typeof setInterval>;
-  readonly loginStep = computed(() => ({ starting: 1, scan: 1, pin: 2, done: 3, failed: 0, idle: 0 })[this.login().step]);
+  readonly loginStep = computed(
+    () => ({ starting: 1, scan: 1, pin: 2, done: 3, failed: 0, idle: 0 })[this.login().step],
+  );
 
   private readonly tabEls = viewChildren<ElementRef<HTMLElement>>('tab');
   private readonly indicator = viewChild<ElementRef<HTMLElement>>('indicator');
-  private readonly onResize = () => this.placeIndicator();
-  private readonly tabSizes = new ResizeObserver(() => this.placeIndicator());
+  private readonly onResize = () => {
+    this.placeIndicator();
+  };
+  private readonly tabSizes = new ResizeObserver(() => {
+    this.placeIndicator();
+  });
 
   constructor() {
     // Slide the tab underline to the active tab after every render that changes the view.
     afterRenderEffect({
       write: () => {
         this.view();
-        const tabs = this.tabEls().map(t => t.nativeElement);
+        const tabs = this.tabEls().map((t) => t.nativeElement);
         // Tabs change width when fonts load or a count badge appears; keep the underline matched.
         this.tabSizes.disconnect();
-        tabs.forEach(t => this.tabSizes.observe(t));
+        tabs.forEach((t) => {
+          this.tabSizes.observe(t);
+        });
         this.placeIndicator();
       },
     });
@@ -80,71 +131,191 @@ export class App implements OnInit, OnDestroy {
   }
   private placeIndicator() {
     const bar = this.indicator()?.nativeElement;
-    const tab = this.tabEls()[this.view() === 'rounds' ? 0 : 1]?.nativeElement;
+    const tab = this.tabEls().at(this.view() === 'rounds' ? 0 : 1)?.nativeElement;
     if (!bar || !tab) return;
-    bar.style.width = tab.offsetWidth + 'px';
+    bar.style.width = `${tab.offsetWidth}px`;
     bar.style.transform = `translateX(${tab.offsetLeft}px)`;
     // No slide on the first placement; animate every move after that.
-    if (!bar.dataset['ready']) requestAnimationFrame(() => { bar.dataset['ready'] = '1'; });
+    if (!('ready' in bar.dataset))
+      requestAnimationFrame(() => {
+        bar.dataset.ready = '1';
+      });
   }
 
   private seen: Set<number> | null = null;
   private timer?: ReturnType<typeof setTimeout>;
   private loginTimer?: ReturnType<typeof setTimeout>;
 
-  async ngOnInit() {
-    await Promise.all([this.loadSettings(), this.loadAccount(true), this.loadSchedules(), this.loadHistory()]);
+  ngOnInit() {
+    void this.init();
+  }
+  private async init() {
+    await Promise.all([
+      this.loadSettings(),
+      this.loadAccount(true),
+      this.loadSchedules(),
+      this.loadHistory(),
+    ]);
     if (this.loggedIn()) void this.loadGroups();
+    this.listen();
     this.loop();
   }
-  ngOnDestroy() { clearTimeout(this.timer); clearTimeout(this.loginTimer); clearInterval(this.ticker); window.removeEventListener('resize', this.onResize); this.tabSizes.disconnect(); }
 
-  /** Keeps history and next-run times current: every 2 s while something is sending, otherwise every 15 s. */
-  private loop() {
+  private feed?: EventSource;
+  private pending = new Set<string>();
+  private flush?: ReturnType<typeof setTimeout>;
+  /** Server-sent change feed: reload only what changed, batched within 150 ms. */
+  private listen() {
+    if (this.feed) return;
+    const feed = new EventSource('/api/events');
+    this.feed = feed;
+    feed.onopen = () => {
+      this.live.set(true);
+    };
+    feed.onerror = () => {
+      this.live.set(false);
+    };
+    for (const type of ['deliveries', 'schedules', 'account']) {
+      feed.addEventListener(type, () => {
+        this.pending.add(type);
+        clearTimeout(this.flush);
+        this.flush = setTimeout(() => void this.applyChanges(), 150);
+      });
+    }
+  }
+  private async applyChanges() {
+    const kinds = [...this.pending];
+    this.pending.clear();
+    const wasExpired = this.expired();
+    await Promise.all(
+      kinds.map((k) =>
+        k === 'deliveries'
+          ? this.loadHistory()
+          : k === 'schedules'
+            ? this.loadSchedules()
+            : this.loadAccount(),
+      ),
+    );
+    if (!wasExpired && this.expired()) this.toasts.show('การเชื่อมต่อบัญชี LINE หมดอายุ โปรดเชื่อมต่อใหม่', 'error');
+  }
+  async checkSession() {
+    if (this.checking()) return;
+    this.checking.set(true);
+    try {
+      const s = await api.checkSession();
+      await this.loadAccount();
+      this.toasts.show(
+        s.state === 'ok' ? 'การเชื่อมต่อบัญชี LINE ใช้งานได้ตามปกติ' : 'การเชื่อมต่อบัญชี LINE หมดอายุ โปรดเชื่อมต่อใหม่',
+        s.state === 'ok' ? 'ok' : 'error',
+      );
+    } catch (e) {
+      this.toasts.show(text(e), 'error');
+    } finally {
+      this.checking.set(false);
+    }
+  }
+  ngOnDestroy() {
+    this.feed?.close();
+    clearTimeout(this.flush);
     clearTimeout(this.timer);
-    this.timer = setTimeout(async () => {
-      if (!document.hidden) await Promise.all([this.loadHistory(), this.loadSchedules()]);
-      this.loop();
-    }, this.sending() ? 2000 : 15000);
+    clearTimeout(this.loginTimer);
+    clearInterval(this.ticker);
+    window.removeEventListener('resize', this.onResize);
+    this.tabSizes.disconnect();
   }
 
-  async retryLoad() { this.loadError.set(''); await this.ngOnInit(); }
-  async loadSettings() { try { this.settings.set(await api.settings()); } catch (e) { this.loadError.set(text(e)); } }
+  /**
+   * Safety net behind the live feed: refreshes next-run times every minute, and every 3 s only while the feed is
+   * down and something is still sending.
+   */
+  private loop() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(
+      async () => {
+        if (!document.hidden) await Promise.all([this.loadHistory(), this.loadSchedules()]);
+        this.loop();
+      },
+      !this.live() && this.sending() ? 3000 : 60000,
+    );
+  }
+
+  async retryLoad() {
+    this.loadError.set('');
+    await this.init();
+  }
+  async loadSettings() {
+    try {
+      this.settings.set(await api.settings());
+    } catch (e) {
+      this.loadError.set(text(e));
+    }
+  }
   async loadAccount(first = false) {
     try {
       const a = await api.account();
       this.account.set(a);
       // A failure left over from an earlier visit is not news: clear it instead of showing it again.
-      if (first && a.login.step === 'failed') { await api.cancelLogin().catch(() => undefined); this.login.set({ step: 'idle' }); }
-      else this.login.set(a.login);
+      if (first && a.login.step === 'failed') {
+        await api.cancelLogin().catch(() => undefined);
+        this.login.set({ step: 'idle' });
+      } else this.login.set(a.login);
       if (this.loggingIn()) this.pollLogin();
-    } catch (e) { this.loadError.set(text(e)); }
+    } catch (e) {
+      this.loadError.set(text(e));
+    }
   }
-  async loadSchedules() { try { this.schedules.set(await api.schedules()); } catch (e) { this.loadError.set(text(e)); } }
+  async loadSchedules() {
+    try {
+      this.schedules.set(await api.schedules());
+    } catch (e) {
+      this.loadError.set(text(e));
+    }
+  }
   async loadHistory() {
     try {
       const rows = await api.history();
-      if (this.seen) {
-        const added = rows.filter(r => !this.seen!.has(r.id)).map(r => r.id);
+      const seen = this.seen;
+      if (seen) {
+        const added = rows.filter((r) => !seen.has(r.id)).map((r) => r.id);
         if (added.length) this.fresh.set(new Set(added));
       }
-      this.seen = new Set(rows.map(r => r.id));
+      this.seen = new Set(rows.map((r) => r.id));
       this.history.set(rows);
-    } catch (e) { this.loadError.set(text(e)); }
+    } catch (e) {
+      this.loadError.set(text(e));
+    }
   }
+  readonly groupsLoading = signal(false);
   async loadGroups() {
+    if (this.groupsLoading()) return;
     this.groupsError.set('');
-    try { this.groups.set(await api.groups()); } catch (e) { this.groupsError.set(text(e)); }
+    this.groupsLoading.set(true);
+    try {
+      const [list] = await Promise.all([api.groups(), new Promise((r) => setTimeout(r, 600))]);
+      this.groups.set(list);
+    } catch (e) {
+      this.groupsError.set(text(e));
+    } finally {
+      this.groupsLoading.set(false);
+    }
   }
 
   async startLogin() {
-    try { this.login.set(await api.startLogin()); this.pollLogin(); } catch (e) { this.toasts.show(text(e), 'error'); }
+    try {
+      this.login.set(await api.startLogin());
+      this.pollLogin();
+    } catch (e) {
+      this.toasts.show(text(e), 'error');
+    }
   }
   private pollLogin() {
     clearTimeout(this.loginTimer);
-    if (!this.ticker) this.ticker = setInterval(() => {
+    this.ticker ??= setInterval(() => {
       this.now.set(Date.now());
-      if (!this.loggingIn()) { clearInterval(this.ticker); this.ticker = undefined; }
+      if (!this.loggingIn()) {
+        clearInterval(this.ticker);
+        this.ticker = undefined;
+      }
     }, 1000);
     this.loginTimer = setTimeout(async () => {
       try {
@@ -158,7 +329,9 @@ export class App implements OnInit, OnDestroy {
           return;
         }
         if (state.step === 'failed') return;
-      } catch { /* keep polling: the server may be busy */ }
+      } catch {
+        /* keep polling: the server may be busy */
+      }
       this.pollLogin();
     }, 1000);
   }
@@ -170,9 +343,13 @@ export class App implements OnInit, OnDestroy {
   async logout() {
     this.confirm.set(null);
     try {
-      await api.logout(); this.groups.set([]); await this.loadAccount();
+      await api.logout();
+      this.groups.set([]);
+      await this.loadAccount();
       this.toasts.show('ยกเลิกการเชื่อมต่อบัญชี LINE แล้ว', 'info');
-    } catch (e) { this.toasts.show(text(e), 'error'); }
+    } catch (e) {
+      this.toasts.show(text(e), 'error');
+    }
   }
 
   edit(s: ScheduleView | 'new') {
@@ -187,35 +364,55 @@ export class App implements OnInit, OnDestroy {
     await this.loadSchedules();
   }
   async toggle(s: ScheduleView) {
-    const { id, updatedAt, nextRun, ...input } = s;
+    const { id, updatedAt: _updatedAt, nextRun: _nextRun, ...input } = s;
     const enabled = !s.enabled;
-    this.schedules.update(list => list?.map(x => (x.id === id ? { ...x, enabled } : x)) ?? null);
+    this.schedules.update((list) => list?.map((x) => (x.id === id ? { ...x, enabled } : x)) ?? null);
     try {
       await api.update(id, { ...input, enabled });
       this.toasts.show((enabled ? 'เปิดใช้งาน' : 'ระงับ') + 'รอบการส่ง "' + s.name + '" แล้ว', 'info');
-    } catch (e) { this.toasts.show(text(e), 'error'); }
+    } catch (e) {
+      this.toasts.show(text(e), 'error');
+    }
     await this.loadSchedules();
   }
   async sendNow(s: ScheduleView) {
     this.confirm.set(null);
     try {
       const r = await api.sendNow(s.id);
-      this.toasts.show('เริ่มส่งรอบการส่ง "' + s.name + '" ไปยัง ' + r.groups + ' กลุ่มแล้ว');
+      this.toasts.show(`เริ่มส่งรอบการส่ง "${s.name}" ไปยัง ${r.groups} กลุ่มแล้ว`);
       await this.refreshSoon();
-    } catch (e) { this.toasts.show(text(e), 'error'); }
+    } catch (e) {
+      this.toasts.show(text(e), 'error');
+    }
   }
   async remove(s: ScheduleView) {
     this.confirm.set(null);
-    try { await api.remove(s.id); this.toasts.show('ลบรอบการส่ง "' + s.name + '" แล้ว', 'info'); await this.loadSchedules(); }
-    catch (e) { this.toasts.show(text(e), 'error'); }
+    try {
+      await api.remove(s.id);
+      this.toasts.show('ลบรอบการส่ง "' + s.name + '" แล้ว', 'info');
+      await this.loadSchedules();
+    } catch (e) {
+      this.toasts.show(text(e), 'error');
+    }
   }
   async resend(d: Delivery) {
     this.confirm.set(null);
-    try { await api.resend(d.id); this.toasts.show('เริ่มส่งอีกครั้งไปยัง "' + d.groupName + '" แล้ว'); await this.refreshSoon(); }
-    catch (e) { this.toasts.show(text(e), 'error'); }
+    try {
+      await api.resend(d.id);
+      this.toasts.show('เริ่มส่งอีกครั้งไปยัง "' + d.groupName + '" แล้ว');
+      await this.refreshSoon();
+    } catch (e) {
+      this.toasts.show(text(e), 'error');
+    }
   }
-  testSent(group: string) { this.toasts.show('ส่งข้อความทดสอบไปยัง "' + group + '" แล้ว'); void this.refreshSoon(); }
-  async refreshSoon() { await this.loadHistory(); this.loop(); }
+  testSent(group: string) {
+    this.toasts.show('ส่งข้อความทดสอบไปยัง "' + group + '" แล้ว');
+    void this.refreshSoon();
+  }
+  async refreshSoon() {
+    await this.loadHistory();
+    this.loop();
+  }
   go(next: View) {
     if (next === this.view()) return;
     this.slide.set(next === 'history' ? 'from-right' : 'from-left');
@@ -225,14 +422,23 @@ export class App implements OnInit, OnDestroy {
   async refresh() {
     if (this.refreshing()) return;
     this.refreshing.set(true);
-    await Promise.all([this.loadHistory(), this.loadSchedules(), new Promise(r => setTimeout(r, 700))]);
+    await Promise.all([this.loadHistory(), this.loadSchedules(), new Promise((r) => setTimeout(r, 700))]);
     this.refreshing.set(false);
     this.loop();
   }
 
-  asking(kind: NonNullable<Confirm>['kind'], id: number) { const c = this.confirm(); return c?.kind === kind && c.id === id; }
-  ask(kind: NonNullable<Confirm>['kind'], id: number) { this.confirm.set({ kind, id }); }
-  toggleOpen(id: number) { this.opened.update(o => (o === id ? null : id)); }
-  groupNames(s: ScheduleView) { return s.targets.map(t => t.groupName || t.groupId).join(', '); }
+  asking(kind: NonNullable<Confirm>['kind'], id: number) {
+    const c = this.confirm();
+    return c?.kind === kind && c.id === id;
+  }
+  ask(kind: NonNullable<Confirm>['kind'], id: number) {
+    this.confirm.set({ kind, id });
+  }
+  toggleOpen(id: number) {
+    this.opened.update((o) => (o === id ? null : id));
+  }
+  groupNames(s: ScheduleView) {
+    return s.targets.map((t) => t.groupName || t.groupId).join(', ');
+  }
 }
 const text = (e: unknown) => (e instanceof ApiError ? e.message : 'ดำเนินการไม่สำเร็จ');
