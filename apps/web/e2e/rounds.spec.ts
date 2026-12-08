@@ -29,9 +29,15 @@ test('build a round: template, tokens, preview, test send, validation, save', as
     page.getByRole('status').filter({ hasText: 'ส่งข้อความทดสอบไปยัง "กลุ่มทดสอบ เขต 02" แล้ว' }),
   ).toBeVisible();
 
-  const checkedDays = page.getByRole('checkbox', { name: /^วัน/, checked: true });
-  // The list shrinks as days are cleared, so always take the first remaining one.
-  while ((await checkedDays.count()) > 0) await checkedDays.first().uncheck();
+  // Clear every chosen day, one by one by name, each confirmed before the next.
+  const chosen = await page
+    .getByRole('button', { name: /^วัน/, pressed: true })
+    .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+  for (const name of chosen) {
+    const day = page.getByRole('button', { name, exact: true });
+    await day.click();
+    await expect(day).toHaveAttribute('aria-pressed', 'false');
+  }
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('กรุณาเลือกวันที่ส่งอย่างน้อย 1 วัน');
 
@@ -164,4 +170,22 @@ test('refreshing the group list spins its icon', async ({ page }) => {
   await expect(refresh).toHaveAttribute('aria-busy', 'true');
   await expect(refresh).toHaveClass(/spinning/);
   await expect(refresh).toHaveAttribute('aria-busy', 'false');
+});
+
+test('days clicked quickly: what is shown pressed is exactly what is saved', async ({ page }) => {
+  await page.goto('/');
+  await connect(page);
+  await page.getByRole('button', { name: 'เพิ่มรอบการส่ง' }).first().click();
+  await page.getByLabel('ชื่อรอบการส่ง').fill('รอบคลิกเร็ว');
+  await pickGroups(page, [1]);
+  // Monday–Friday start chosen: turn off Monday, Tuesday, Wednesday, Friday, and turn on Sunday, without pauses.
+  for (const name of ['วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันศุกร์', 'วันอาทิตย์'])
+    await page.getByRole('button', { name, exact: true }).click({ delay: 0 });
+  const pressed = page.getByRole('button', { name: /^วัน/, pressed: true });
+  await expect(pressed).toHaveCount(2);
+  await expect(pressed).toHaveText(['พฤ', 'อา']);
+  await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  await expect(
+    page.getByRole('row', { name: /รอบคลิกเร็ว/ }).getByRole('img', { name: 'วันพฤหัสบดี วันอาทิตย์' }),
+  ).toBeVisible();
 });
