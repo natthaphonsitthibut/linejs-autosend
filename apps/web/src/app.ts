@@ -37,6 +37,7 @@ import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmSwitch } from '@spartan-ng/helm/switch';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 import { Editor } from './editor';
 import { icons } from './icons';
 import { Qr } from './qr';
@@ -68,6 +69,7 @@ const sessionToast: Record<SessionState['state'], [string, 'ok' | 'info' | 'erro
     HlmCard,
     HlmSkeleton,
     HlmTableImports,
+    HlmTabsImports,
   ],
   viewProviders: [icons],
   templateUrl: './app.html',
