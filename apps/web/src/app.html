@@ -32,12 +32,17 @@
               type="button"
               class="session-state"
               [attr.data-state]="a.session.state"
+              [class.checking]="checking()"
+              [attr.aria-busy]="checking()"
               [disabled]="checking()"
               (click)="checkSession()"
               [title]="a.session.checkedAt ? 'ตรวจสอบล่าสุด ' + formatStamp(a.session.checkedAt).time + ' · คลิกเพื่อตรวจสอบอีกครั้ง' : 'คลิกเพื่อตรวจสอบการเชื่อมต่อ'"
             >
-              {{ checking() ? 'กำลังตรวจสอบ' : a.session.state === 'ok' ? 'การเชื่อมต่อปกติ' : a.session.state ===
-              'expired' ? 'การเชื่อมต่อหมดอายุ' : 'ยังไม่ได้ตรวจสอบ' }}
+              <span class="swap">
+                <span [class.on]="a.session.state === 'ok'">การเชื่อมต่อปกติ</span>
+                <span [class.on]="a.session.state === 'expired'">การเชื่อมต่อหมดอายุ</span>
+                <span [class.on]="a.session.state === 'unchecked'">ยังไม่ได้ตรวจสอบ</span>
+              </span>
             </button>
             }
           </span>
@@ -371,7 +376,7 @@
         [attr.aria-busy]="refreshing()"
         (click)="refresh()"
       >
-        <ng-icon class="spin" name="lucideRefreshCw" />{{ refreshing() ? 'กำลังปรับปรุงข้อมูล' : 'ปรับปรุงข้อมูล' }}
+        <ng-icon class="spin" name="lucideRefreshCw" />ปรับปรุงข้อมูล
       </button>
     </div>
 
@@ -426,7 +431,10 @@
                 [attr.aria-expanded]="opened() === d.id"
                 (click)="toggleOpen(d.id)"
               >
-                {{ opened() === d.id ? 'ซ่อนข้อความ' : 'แสดงข้อความ' }}
+                <span class="swap">
+                  <span [class.on]="opened() !== d.id">แสดงข้อความ</span>
+                  <span [class.on]="opened() === d.id">ซ่อนข้อความ</span>
+                </span>
                 <ng-icon class="chev" name="lucideChevronDown" />
               </button>
               }

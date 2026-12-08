@@ -1,4 +1,4 @@
-import { addRound, box, connect, expect, test } from './support/app';
+import { addRound, box, connect, expect, header, test } from './support/app';
 
 test('tab underline sits on the header border and slides to the picked tab', async ({ page }) => {
   await page.goto('/');
@@ -72,4 +72,32 @@ test('assets have hashed names so a new build is never served from cache', async
   await expect(page.getByRole('heading', { name: 'รอบการส่ง', level: 1 })).toBeVisible();
   expect(scripts.length).toBeGreaterThan(0);
   for (const s of scripts) expect(s).toMatch(/-[A-Z0-9]{8}\.js$/);
+});
+
+test('buttons keep their size when they change state', async ({ page }) => {
+  await page.goto('/');
+  await connect(page);
+  await addRound(page, { name: 'รอบเช้า', time: '08:00', days: 'ทุกวัน', groups: [1] });
+  const row = page.getByRole('row', { name: /รอบเช้า/ });
+  await row.getByRole('button', { name: 'ส่งทันที' }).click();
+  await row.getByRole('group', { name: 'ยืนยันการส่ง' }).getByRole('button', { name: 'ยืนยันการส่ง' }).click();
+  await page.getByRole('button', { name: /^ประวัติการส่ง/ }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'ส่งสำเร็จ' })).toHaveCount(1);
+
+  const refresh = page.getByRole('button', { name: 'ปรับปรุงข้อมูล' });
+  const before = await box(refresh);
+  await refresh.click();
+  await expect(refresh).toHaveAttribute('aria-busy', 'true');
+  expect((await box(refresh)).width, 'refresh does not grow while spinning').toBe(before.width);
+
+  const show = page.getByRole('button', { name: 'แสดงข้อความ' });
+  const closed = await box(show);
+  await show.click();
+  const hide = page.getByRole('button', { name: 'ซ่อนข้อความ' });
+  expect((await box(hide)).width, 'show/hide message keeps its width').toBe(closed.width);
+
+  const session = header(page).getByRole('button', { name: 'การเชื่อมต่อปกติ' });
+  const s1 = await box(session);
+  await session.click();
+  expect((await box(session)).width, 'session check keeps its width').toBe(s1.width);
 });

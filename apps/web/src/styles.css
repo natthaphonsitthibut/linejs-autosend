@@ -27,9 +27,9 @@
   --line-green: oklch(0.56 0.16 148);
   --line-green-hover: oklch(0.5 0.15 148);
 
-  --btn-bg: oklch(0.962 0.008 270);
-  --btn-bg-hover: oklch(0.935 0.012 270);
-  --btn-border: oklch(0.84 0.012 272);
+  --ink-solid: oklch(0.24 0.02 272);
+  --ink-solid-top: oklch(0.33 0.02 272);
+  --card-shadow: 0 1px 2px oklch(0.2 0.02 272 / 0.04), 0 1px 1px oklch(0.2 0.02 272 / 0.02);
 
   --radius: 8px;
   --radius-sm: 6px;
@@ -133,41 +133,53 @@ ng-icon {
 
 /* ───────── Buttons ───────── */
 .btn {
+  --ring: oklch(0.2 0.02 272 / 0.13);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: var(--radius-sm);
-  /* Secondary buttons carry their own tint and border so they never melt into white panels. */
-  border: 1px solid var(--btn-border);
-  background: var(--btn-bg);
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  /* Secondary: white with a hairline ring and a soft drop, readable on white panels and the grey page. */
+  background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 1px 0 oklch(0.2 0.02 272 / 0.04);
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 1px 2px oklch(0.2 0.02 272 / 0.06);
   font-size: 0.875rem;
   font-weight: 500;
+  letter-spacing: -0.003em;
   white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--fast) var(--ease),
-    border-color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease),
     color var(--fast) var(--ease),
-    transform var(--fast) var(--ease);
+    transform var(--fast) var(--ease),
+    filter var(--fast) var(--ease);
 }
 .btn:hover:not(:disabled) {
-  background: var(--btn-bg-hover);
-  border-color: var(--ink-3);
+  --ring: oklch(0.2 0.02 272 / 0.22);
+  background: oklch(0.99 0.002 272);
 }
 .btn:active:not(:disabled) {
   transform: translateY(1px);
+  box-shadow: 0 0 0 1px var(--ring);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .btn:disabled {
   color: var(--ink-3);
   background: var(--sunken);
-  border-color: var(--line);
-  box-shadow: none;
+  box-shadow: 0 0 0 1px oklch(0.2 0.02 272 / 0.06);
   cursor: not-allowed;
+}
+.btn ng-icon {
+  color: var(--ink-2);
 }
 .btn.sm {
   height: 30px;
@@ -178,68 +190,88 @@ ng-icon {
 .btn.sm ng-icon {
   --ng-icon__size: 14px;
 }
-.btn.sm.icon-only {
-  width: 30px;
+.btn.icon-only {
+  width: 34px;
   padding: 0;
 }
-.btn:not(.primary):not(.line):not(.danger):not(.quiet) ng-icon {
-  color: var(--ink-2);
+.btn.sm.icon-only {
+  width: 30px;
 }
-.btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-}
+
+/* Solid buttons: one recipe, three colours. Top highlight + crisp edge + small drop. */
+.btn.primary,
+.btn.line,
 .btn.danger {
-  background: var(--bad);
-  border-color: var(--bad);
+  --solid: var(--ink-solid);
+  --solid-top: var(--ink-solid-top);
   color: #fff;
-}
-.btn.danger:hover:not(:disabled) {
-  background: oklch(0.45 0.175 27);
+  background: linear-gradient(180deg, var(--solid-top), var(--solid));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.14),
+    0 0 0 1px var(--solid),
+    0 1px 2px oklch(0.2 0.02 272 / 0.22),
+    0 2px 6px -2px oklch(0.2 0.02 272 / 0.2);
 }
 .btn.line {
-  background: var(--line-green);
-  border-color: var(--line-green);
-  color: #fff;
+  --solid: var(--line-green);
+  --solid-top: oklch(0.62 0.16 148);
 }
-.btn.line:hover:not(:disabled) {
-  background: var(--line-green-hover);
-  border-color: var(--line-green-hover);
+.btn.danger {
+  --solid: var(--bad);
+  --solid-top: oklch(0.57 0.18 27);
+}
+.btn.primary ng-icon,
+.btn.line ng-icon,
+.btn.danger ng-icon {
+  color: inherit;
+}
+.btn.primary:hover:not(:disabled),
+.btn.line:hover:not(:disabled),
+.btn.danger:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--solid-top), var(--solid));
+  filter: brightness(1.12);
+}
+.btn.primary:active:not(:disabled),
+.btn.line:active:not(:disabled),
+.btn.danger:active:not(:disabled) {
+  filter: brightness(0.96);
+  box-shadow:
+    inset 0 1px 2px oklch(0 0 0 / 0.2),
+    0 0 0 1px var(--solid);
+}
+.btn.primary:disabled,
+.btn.line:disabled,
+.btn.danger:disabled {
+  color: var(--ink-3);
+  background: var(--sunken);
+  box-shadow: 0 0 0 1px oklch(0.2 0.02 272 / 0.06);
+  filter: none;
 }
 .btn.line ng-icon {
-  --ng-icon__size: 17px;
+  --ng-icon__size: 16px;
 }
-/* Tertiary: no box, but coloured text so it still reads as a button. */
+
+/* Ghost: no box until hover; for secondary actions that sit beside a real button. */
 .btn.quiet {
   background: transparent;
-  border-color: transparent;
   box-shadow: none;
-  color: var(--accent);
+  color: var(--ink-2);
 }
 .btn.quiet:hover:not(:disabled) {
-  background: var(--accent-soft);
-  border-color: transparent;
+  background: oklch(0.2 0.02 272 / 0.05);
+  color: var(--ink);
+  box-shadow: none;
+}
+.btn.quiet:active:not(:disabled) {
+  background: oklch(0.2 0.02 272 / 0.08);
+  box-shadow: none;
 }
 .btn.quiet.danger-text,
-.btn.danger-text ng-icon {
+.btn.quiet.danger-text ng-icon {
   color: var(--bad);
 }
 .btn.quiet.danger-text:hover:not(:disabled) {
   background: var(--bad-soft);
-}
-.btn.icon-only {
-  width: 36px;
-  padding: 0;
-}
-.btn.primary:disabled {
-  background: var(--sunken);
-  border-color: var(--line);
-  color: var(--ink-3);
 }
 .link {
   border: 0;
@@ -606,6 +638,7 @@ ng-icon {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
+  box-shadow: var(--card-shadow);
 }
 table {
   width: 100%;
@@ -898,6 +931,7 @@ tr.fresh {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 28px;
+  box-shadow: var(--card-shadow);
 }
 .empty.compact {
   padding: 24px;
@@ -1027,6 +1061,7 @@ tr.fresh {
   @starting-style {
     opacity: 0;
     transform: translateY(-6px);
+    box-shadow: var(--card-shadow);
   }
 }
 .stepper {
@@ -1331,6 +1366,7 @@ tr.fresh {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px;
+  box-shadow: var(--card-shadow);
 }
 .group-title {
   font-size: 0.9375rem;
@@ -1530,6 +1566,7 @@ textarea {
   @starting-style {
     opacity: 0;
     transform: translateY(6px);
+    box-shadow: var(--card-shadow);
   }
 }
 .target:focus-within {
@@ -2154,4 +2191,30 @@ textarea {
 }
 .picker > .grow {
   flex: 1 1 260px;
+}
+
+/* Two-state labels share one slot sized to the longest, so a button never grows or shrinks when it flips. */
+.swap {
+  display: inline-grid;
+}
+.swap > span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--fast) var(--ease),
+    visibility 0s linear var(--fast);
+}
+.swap > span.on {
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity var(--fast) var(--ease),
+    visibility 0s;
+}
+.spin-always {
+  animation: spin 800ms linear infinite;
+}
+.session-state.checking::before {
+  animation: pulse 0.9s ease-in-out infinite;
 }

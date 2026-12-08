@@ -66,8 +66,8 @@
       <p class="callout bad" role="alert">{{ error() }}</p>
       }
       <div class="side-actions">
-        <button type="submit" class="btn primary" [disabled]="busy()">
-          {{ busy() ? 'กำลังบันทึก' : 'บันทึก' }}
+        <button type="submit" class="btn primary" [disabled]="busy()" [attr.aria-busy]="busy()">
+          @if (busy()) { <ng-icon class="spin-always" name="lucideLoaderCircle" /> } บันทึก
         </button>
         <button type="button" class="btn quiet" (click)="closed.emit()">ยกเลิก</button>
       </div>
@@ -145,7 +145,11 @@
               [attr.aria-expanded]="!!t.preview"
               (click)="togglePreview(i)"
             >
-              <ng-icon name="lucideEye" />{{ t.preview ? 'ซ่อนตัวอย่าง' : 'แสดงตัวอย่าง' }}
+              <ng-icon name="lucideEye" />
+              <span class="swap">
+                <span [class.on]="!t.preview">แสดงตัวอย่าง</span>
+                <span [class.on]="!!t.preview">ซ่อนตัวอย่าง</span>
+              </span>
             </button>
             @if (targets().length > 1) {
             <button type="button" class="btn quiet sm" (click)="copyToAll(i)">
