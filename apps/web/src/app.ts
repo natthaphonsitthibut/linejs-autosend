@@ -30,6 +30,7 @@ import {
   week,
 } from './api';
 import { NgIcon } from '@ng-icons/core';
+import { HlmButton } from '@spartan-ng/helm/button';
 import { Editor } from './editor';
 import { icons } from './icons';
 import { Qr } from './qr';
@@ -49,7 +50,7 @@ const sessionToast: Record<SessionState['state'], [string, 'ok' | 'info' | 'erro
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Editor, Qr, ToastHost, NgIcon],
+  imports: [Editor, Qr, ToastHost, NgIcon, HlmButton],
   viewProviders: [icons],
   templateUrl: './app.html',
 })

@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
+import { HlmButton } from '@spartan-ng/helm/button';
 import { icons } from './icons';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -23,7 +24,7 @@ const MINUTES = Array.from({ length: 60 }, (_, m) => pad(m));
 @Component({
   selector: 'app-time-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIcon],
+  imports: [NgIcon, HlmButton],
   viewProviders: [icons],
   host: {
     class: 'time-picker',
@@ -88,7 +89,7 @@ const MINUTES = Array.from({ length: 60 }, (_, m) => pad(m));
               </button>
             }
           </div>
-          <button type="button" class="btn primary sm" (click)="close(true)">ตกลง</button>
+          <button type="button" hlmBtn variant="default" size="sm" (click)="close(true)">ตกลง</button>
         </div>
       </div>
     }
