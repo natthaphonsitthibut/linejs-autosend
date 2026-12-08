@@ -11,6 +11,6 @@ export class AccountService {
   logout() { return this.line.logout(); }
   async groups() {
     try { return await this.line.groups(); }
-    catch { throw new ServiceUnavailableException('โหลดรายชื่อกลุ่มไม่สำเร็จ ตรวจว่าเข้าสู่ระบบ LINE แล้ว'); }
+    catch { throw new ServiceUnavailableException('ไม่สามารถดึงรายชื่อกลุ่มได้ โปรดตรวจสอบการเชื่อมต่อบัญชี LINE'); }
   }
 }

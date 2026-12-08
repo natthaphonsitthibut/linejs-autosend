@@ -53,7 +53,7 @@ export class InMemoryDeliveries extends DeliveryJournal {
   async recent(limit: number) { return copy([...this.rows].reverse().slice(0, limit)); }
   async settleInterrupted() {
     const stuck = this.rows.filter(r => r.status === 'sending');
-    stuck.forEach(r => Object.assign(r, { status: 'unknown', note: 'ระบบหยุดระหว่างส่ง', updatedAt: new Date().toISOString() }));
+    stuck.forEach(r => Object.assign(r, { status: 'unknown', note: 'ระบบหยุดทำงานระหว่างการส่ง โปรดตรวจสอบในกลุ่ม', updatedAt: new Date().toISOString() }));
     return stuck.length;
   }
 }

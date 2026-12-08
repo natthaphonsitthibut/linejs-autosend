@@ -18,15 +18,15 @@ export function isGroupId(value: unknown): value is string {
 export function readSchedule(value: unknown): ScheduleInput {
   const input = record(value);
   const name = typeof input.name === 'string' ? input.name.trim() : '';
-  if (!name || name.length > limits.name) throw new InvalidSchedule('ตั้งชื่อรอบ 1–' + limits.name + ' ตัวอักษร');
+  if (!name || name.length > limits.name) throw new InvalidSchedule('กรุณาระบุชื่อรอบการส่ง ความยาวไม่เกิน ' + limits.name + ' ตัวอักษร');
   const time = typeof input.time === 'string' ? input.time : '';
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new InvalidSchedule('เวลาต้องอยู่ในรูปแบบ HH:MM');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new InvalidSchedule('กรุณาระบุเวลาส่งให้ถูกต้อง');
   const days = Array.isArray(input.days) ? [...new Set(input.days)].sort() : [];
-  if (!days.length || !days.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) throw new InvalidSchedule('เลือกวันที่จะส่งอย่างน้อย 1 วัน');
-  if (typeof input.enabled !== 'boolean') throw new InvalidSchedule('ระบุว่าเปิดหรือปิดรอบนี้');
+  if (!days.length || !days.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) throw new InvalidSchedule('กรุณาเลือกวันที่ส่งอย่างน้อย 1 วัน');
+  if (typeof input.enabled !== 'boolean') throw new InvalidSchedule('กรุณาระบุสถานะการใช้งาน');
   const targets = Array.isArray(input.targets) ? input.targets.map(readTarget) : [];
-  if (!targets.length || targets.length > limits.targets) throw new InvalidSchedule('เลือกกลุ่มปลายทาง 1–' + limits.targets + ' กลุ่ม');
-  if (new Set(targets.map(t => t.groupId)).size !== targets.length) throw new InvalidSchedule('เลือกกลุ่มเดียวกันซ้ำในรอบเดียวไม่ได้');
+  if (!targets.length || targets.length > limits.targets) throw new InvalidSchedule('กรุณาเลือกกลุ่มปลายทาง 1–' + limits.targets + ' กลุ่ม');
+  if (new Set(targets.map(t => t.groupId)).size !== targets.length) throw new InvalidSchedule('ไม่สามารถเลือกกลุ่มเดียวกันซ้ำในรอบการส่งเดียวกัน');
   return { name, time, days: days as number[], enabled: input.enabled, targets };
 }
 function readTarget(value: unknown): Target {
@@ -35,7 +35,7 @@ function readTarget(value: unknown): Target {
   const groupName = typeof t.groupName === 'string' ? t.groupName.trim().slice(0, 200) : '';
   const message = typeof t.message === 'string' ? t.message.replace(/\r\n/g, '\n') : '';
   if (!message.trim() || message.length > limits.message) {
-    throw new InvalidSchedule('ข้อความของกลุ่ม ' + (groupName || t.groupId) + ' ต้องมี 1–' + limits.message + ' ตัวอักษร');
+    throw new InvalidSchedule('กรุณาระบุข้อความสำหรับกลุ่ม ' + (groupName || t.groupId) + ' ความยาวไม่เกิน ' + limits.message.toLocaleString('en-US') + ' ตัวอักษร');
   }
   return { groupId: t.groupId, groupName, message };
 }
@@ -102,12 +102,12 @@ export const runKey = (id: number, date: string, time: string) => `s${id}@${date
 
 /** Starting text for a newly added group: a case-notice ticket layout the owner can edit. */
 export const defaultMessage = [
-  '📋 แจ้งเคส {เลขที่}',
-  'กลุ่ม: {กลุ่ม}',
-  'รอบ: {รอบ} · {วัน}ที่ {วันที่} เวลา {เวลา} น.',
+  'แจ้งเคส เลขที่ {เลขที่}',
+  'เรียน {กลุ่ม}',
+  '{รอบ} ประจำ{วัน}ที่ {วันที่} เวลา {เวลา} น.',
   '',
   'รายการเคส',
-  '1. (ยังไม่มีเคส · ข้อความทดสอบ)',
+  '1. (ข้อความทดสอบ ยังไม่มีรายการเคส)',
   '',
   'สถานะ: รอดำเนินการ',
 ].join('\n');

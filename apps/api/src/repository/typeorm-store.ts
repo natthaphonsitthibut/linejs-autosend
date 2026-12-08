@@ -85,7 +85,7 @@ export class TypeOrmDeliveries extends DeliveryJournal {
     return (await this.db.manager.find(DeliveryEntity, { order: { id: 'DESC' }, take: limit })).map(toDelivery);
   }
   async settleInterrupted() {
-    const r = await this.db.manager.update(DeliveryEntity, { status: 'sending' }, { status: 'unknown', note: 'ระบบหยุดระหว่างส่ง', updatedAt: new Date() });
+    const r = await this.db.manager.update(DeliveryEntity, { status: 'sending' }, { status: 'unknown', note: 'ระบบหยุดทำงานระหว่างการส่ง โปรดตรวจสอบในกลุ่ม', updatedAt: new Date() });
     return r.affected ?? 0;
   }
 }

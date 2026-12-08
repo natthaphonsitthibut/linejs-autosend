@@ -19,7 +19,7 @@ export function isLocal(req: Incoming) {
 @Injectable()
 export class LocalOnlyGuard implements CanActivate {
   canActivate(context: ExecutionContext) {
-    if (!isLocal(context.switchToHttp().getRequest<Incoming>())) throw new ForbiddenException('ใช้ได้จากเครื่องนี้เท่านั้น');
+    if (!isLocal(context.switchToHttp().getRequest<Incoming>())) throw new ForbiddenException('อนุญาตให้ใช้งานจากเครื่องนี้เท่านั้น');
     return true;
   }
 }

@@ -13,7 +13,7 @@ export class DispatchService {
   constructor(private readonly line: LineGateway, private readonly journal: DeliveryJournal) {}
 
   claims(schedule: Pick<Schedule, 'id' | 'name'> | null, targets: Target[], at: Occurrence): Claim[] {
-    const name = schedule?.name ?? 'ส่งทดสอบ';
+    const name = schedule?.name ?? 'การส่งทดสอบ';
     return targets.map((t, i) => ({
       runKey: at.runKey, scheduleId: schedule?.id ?? null, scheduleName: name, trigger: at.trigger,
       groupId: t.groupId, groupName: t.groupName,
@@ -34,7 +34,7 @@ export class DispatchService {
   private async send(claimed: Claim[]) {
     try { await this.line.verify(); }
     catch {
-      for (const c of claimed) await this.journal.finish(c.runKey, c.groupId, 'failed', null, 'ยังไม่ได้เข้าสู่ระบบ LINE หรือ session หมดอายุ');
+      for (const c of claimed) await this.journal.finish(c.runKey, c.groupId, 'failed', null, 'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหมดอายุ');
       return;
     }
     for (const [i, c] of claimed.entries()) {
@@ -43,8 +43,8 @@ export class DispatchService {
         const id = await this.line.send(c.groupId, c.body);
         await this.journal.finish(c.runKey, c.groupId, 'sent', id, null);
       } catch (error) {
-        if (error instanceof BeforeSendError) await this.journal.finish(c.runKey, c.groupId, 'failed', null, 'ยังไม่ได้ส่ง');
-        else await this.journal.finish(c.runKey, c.groupId, 'unknown', null, 'ไม่ได้รับการยืนยันจาก LINE ตรวจในกลุ่มก่อนส่งซ้ำ');
+        if (error instanceof BeforeSendError) await this.journal.finish(c.runKey, c.groupId, 'failed', null, 'ระบบยังไม่ได้ส่งข้อความ');
+        else await this.journal.finish(c.runKey, c.groupId, 'unknown', null, 'ไม่ได้รับการยืนยันจาก LINE โปรดตรวจสอบในกลุ่มก่อนส่งอีกครั้ง');
       }
     }
   }
