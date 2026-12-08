@@ -15,6 +15,7 @@ import { BrnPopover } from '@spartan-ng/brain/popover';
         'closeOnOutsidePointerEvents',
         'offsetX',
         'restoreFocus',
+        'role',
         'scrollStrategy',
         'sideOffset',
         'state',
