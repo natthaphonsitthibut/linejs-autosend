@@ -4,7 +4,7 @@ const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
 const { LinejsGateway, readLoginOutput, loginFailure, cliArgs } = require('../dist/gateway/linejs.js');
 const { BeforeSendError } = require('../dist/port/line.js');
-const { isLocal } = require('../dist/controller/local-only.guard.js');
+const { isLocal } = require('../dist/shared/http/local-only.guard.js');
 const { group } = require('./support.cjs');
 
 function cli(answers) {

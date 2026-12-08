@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const m = require('../dist/model/schedule.js');
+const { InvalidSchedule } = require('../dist/model/schedule.errors.js');
 const { input, group } = require('./support.cjs');
 
 const saved = (over = {}) => ({ id: 1, updatedAt: '2026-12-01T00:00:00Z', ...input(), ...over });
@@ -30,7 +31,7 @@ test('invalid rounds are rejected with a reason', () => {
     { targets: Array.from({ length: 51 }, (_, n) => ({ groupId: group(n), groupName: 'x', message: 'hi' })) },
   ];
   for (const over of bad)
-    assert.throws(() => m.readSchedule(input(over)), m.InvalidSchedule, JSON.stringify(over).slice(0, 60));
+    assert.throws(() => m.readSchedule(input(over)), InvalidSchedule, JSON.stringify(over).slice(0, 60));
   assert.doesNotThrow(() => m.readSchedule(input({ time: '23:59', days: [0, 6] })));
 });
 

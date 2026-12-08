@@ -1,4 +1,12 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { DomainError } from '../errors/domain-error';
+
+export class NotLocalRequest extends DomainError {
+  readonly kind = 'forbidden';
+  constructor() {
+    super('LOCAL_ONLY', 'อนุญาตให้ใช้งานจากเครื่องนี้เท่านั้น');
+  }
+}
 
 interface Incoming {
   socket?: { remoteAddress?: string };
@@ -25,8 +33,7 @@ export function isLocal(req: Incoming) {
 @Injectable()
 export class LocalOnlyGuard implements CanActivate {
   canActivate(context: ExecutionContext) {
-    if (!isLocal(context.switchToHttp().getRequest<Incoming>()))
-      throw new ForbiddenException('อนุญาตให้ใช้งานจากเครื่องนี้เท่านั้น');
+    if (!isLocal(context.switchToHttp().getRequest<Incoming>())) throw new NotLocalRequest();
     return true;
   }
 }

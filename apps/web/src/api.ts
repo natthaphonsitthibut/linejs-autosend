@@ -34,8 +34,10 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
     throw new ApiError('ไม่สามารถติดต่อเซิร์ฟเวอร์ได้');
   }
   if (!res.ok) {
-    const data = (await res.json().catch(() => null)) as { message?: unknown } | null;
-    throw new ApiError(typeof data?.message === 'string' ? data.message : `ดำเนินการไม่สำเร็จ (${res.status})`);
+    const data = (await res.json().catch(() => null)) as { error?: { message?: unknown } } | null;
+    throw new ApiError(
+      typeof data?.error?.message === 'string' ? data.error.message : `ดำเนินการไม่สำเร็จ (${res.status})`,
+    );
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }

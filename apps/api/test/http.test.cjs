@@ -17,7 +17,12 @@ beforeEach(async () => {
   if (api) await api.reset();
 });
 
-const failure = async (res) => ({ status: res.status, message: (await res.json()).message });
+/** Every error has one envelope: { error: { code, message } } with a stable code and a Thai message. */
+const failure = async (res) => {
+  const body = await res.json();
+  assert.deepEqual(Object.keys(body), ['error']);
+  return { status: res.status, ...body.error };
+};
 
 test('settings list the placeholders and the starting message', opts, async () => {
   const res = await api.get('/api/settings');
@@ -47,18 +52,28 @@ test('rounds: create, list, edit, delete', opts, async () => {
 test('rounds: bad input is 400 and a missing round is 404, with a Thai reason', opts, async () => {
   assert.deepEqual(await failure(await api.post('/api/schedules', input({ name: '' }))), {
     status: 400,
+    code: 'INVALID_SCHEDULE',
     message: 'กรุณาระบุชื่อรอบการส่ง ความยาวไม่เกิน 80 ตัวอักษร',
   });
   assert.deepEqual(await failure(await api.post('/api/schedules', input({ time: '24:00' }))), {
     status: 400,
+    code: 'INVALID_SCHEDULE',
     message: 'กรุณาระบุเวลาส่งให้ถูกต้อง',
   });
-  const missing = { status: 404, message: 'ไม่พบรอบการส่งที่ระบุ' };
+  const missing = { status: 404, code: 'SCHEDULE_NOT_FOUND', message: 'ไม่พบรอบการส่งที่ระบุ' };
   assert.deepEqual(await failure(await api.put('/api/schedules/999', input())), missing);
   assert.deepEqual(await failure(await api.del('/api/schedules/999')), missing);
   assert.deepEqual(await failure(await api.post('/api/schedules/999/send')), missing);
-  assert.equal((await api.get('/api/schedules/abc/send')).status, 404);
-  assert.equal((await api.del('/api/schedules/abc')).status, 400);
+  assert.deepEqual(await failure(await api.get('/api/schedules/abc/send')), {
+    status: 404,
+    code: 'NOT_FOUND',
+    message: 'ไม่พบสิ่งที่ร้องขอ',
+  });
+  assert.deepEqual(await failure(await api.del('/api/schedules/abc')), {
+    status: 400,
+    code: 'BAD_REQUEST',
+    message: 'คำขอไม่ถูกต้อง',
+  });
 });
 
 test('LINE account: connect through QR and PIN, list groups, check, disconnect', opts, async () => {
@@ -67,6 +82,7 @@ test('LINE account: connect through QR and PIN, list groups, check, disconnect',
   assert.deepEqual(status.session, { state: 'unchecked', checkedAt: null });
   assert.deepEqual(await failure(await api.get('/api/line/groups')), {
     status: 503,
+    code: 'LINE_UNAVAILABLE',
     message: 'ไม่สามารถดึงรายชื่อกลุ่มได้ โปรดตรวจสอบการเชื่อมต่อบัญชี LINE',
   });
   const started = await api.post('/api/line/login');
@@ -124,10 +140,12 @@ test('send now, test send and preview', opts, async () => {
   assert.deepEqual([preview.status, await preview.json()], [200, { text: 'รอบเช้า 08:00 เขต 1' }]);
   assert.deepEqual(await failure(await api.post('/api/test-send', { groupId: 'x', message: 'hi' })), {
     status: 400,
+    code: 'INVALID_MESSAGE',
     message: 'กรุณาเลือกกลุ่มปลายทาง',
   });
   assert.deepEqual(await failure(await api.post('/api/preview', { groupId: group(1), message: ' ' })), {
     status: 400,
+    code: 'INVALID_MESSAGE',
     message: 'กรุณาระบุข้อความ ความยาวไม่เกิน 5,000 ตัวอักษร',
   });
 });
@@ -144,11 +162,13 @@ test('a failed delivery can be sent again; a sent one cannot', opts, async () =>
   await until(async () => (await (await api.get('/api/deliveries')).json())[0].status === 'sent');
   const [sent] = await (await api.get('/api/deliveries')).json();
   assert.deepEqual(await failure(await api.post(`/api/deliveries/${sent.id}/resend`)), {
-    status: 400,
+    status: 409,
+    code: 'DELIVERY_NOT_RESENDABLE',
     message: 'รายการนี้ส่งสำเร็จแล้วหรืออยู่ระหว่างการส่ง',
   });
   assert.deepEqual(await failure(await api.post('/api/deliveries/999/resend')), {
     status: 404,
+    code: 'DELIVERY_NOT_FOUND',
     message: 'ไม่พบรายการส่งที่ระบุ',
   });
 });
@@ -162,5 +182,9 @@ test('the event stream says what changed, never the data', opts, async () => {
 
 test('requests from another site are refused', opts, async () => {
   const res = await api.get('/api/schedules', { origin: 'https://evil.example' });
-  assert.deepEqual(await failure(res), { status: 403, message: 'อนุญาตให้ใช้งานจากเครื่องนี้เท่านั้น' });
+  assert.deepEqual(await failure(res), {
+    status: 403,
+    code: 'LOCAL_ONLY',
+    message: 'อนุญาตให้ใช้งานจากเครื่องนี้เท่านั้น',
+  });
 });
