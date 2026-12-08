@@ -2,6 +2,7 @@ import type {
   AccountStatusResponse as AccountStatus,
   GroupResponse as Group,
   LoginStateResponse as LoginState,
+  SessionEventResponse as SessionEvent,
   SessionStateResponse as SessionState,
 } from '../../api/src/modules/line/dto/line.response';
 import type { DeliveryResponse as Delivery } from '../../api/src/modules/schedule/dto/delivery.response';
@@ -19,6 +20,7 @@ export type {
   LoginState,
   ScheduleInput,
   ScheduleView,
+  SessionEvent,
   SessionState,
   Settings,
   Target,
@@ -59,6 +61,7 @@ export const api = {
   logout: () => call<undefined>('POST', '/api/line/logout'),
   groups: () => call<Group[]>('GET', '/api/line/groups'),
   checkSession: () => call<SessionState>('POST', '/api/line/check'),
+  sessions: () => call<SessionEvent[]>('GET', '/api/line/sessions'),
   schedules: () => call<ScheduleView[]>('GET', '/api/schedules'),
   create: (s: ScheduleInput) => call<ScheduleView>('POST', '/api/schedules', s),
   update: (id: number, s: ScheduleInput) => call<ScheduleView>('PUT', `/api/schedules/${id}`, s),
@@ -128,6 +131,11 @@ export const formatStamp = (iso: string) => ({
   date: date.format(new Date(iso)),
   time: clockSec.format(new Date(iso)),
 });
+export const sessionEventLabel: Record<SessionEvent['kind'], string> = {
+  connected: 'เชื่อมต่อสำเร็จ',
+  lost: 'การเชื่อมต่อหลุด',
+  disconnected: 'ยกเลิกการเชื่อมต่อ',
+};
 export const statusLabel: Record<Delivery['status'], string> = {
   sending: 'กำลังส่ง',
   sent: 'ส่งสำเร็จ',
