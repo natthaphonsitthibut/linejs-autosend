@@ -1,4 +1,6 @@
 import { expect, type Locator, type Page, test as base } from '@playwright/test';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Client } from 'pg';
 
 const databaseUrl =
@@ -8,17 +10,29 @@ const databaseUrl =
 export const test = base.extend<{ fresh: undefined }>({
   fresh: [
     async ({ request }, use) => {
+      restoreSession();
+      await request.post('/api/line/logout');
       const db = new Client({ connectionString: databaseUrl });
       await db.connect();
-      await db.query('TRUNCATE deliveries, schedule_targets, schedules RESTART IDENTITY');
+      await db.query('TRUNCATE deliveries, schedule_targets, schedules, session_events RESTART IDENTITY');
       await db.end();
-      await request.post('/api/line/logout');
       await use(undefined);
     },
     { auto: true },
   ],
 });
 export { expect };
+
+/** The fake LINE account's control file (read on every session check; LINE_FAKE=1 only). */
+const control = () => join(process.env['E2E_DATA_DIR'] ?? '', 'fake-line.json');
+/** From now on the fake's session checks fail the way LINE would: logged out on the phone, or no network. */
+export function dropSession(kind: 'logged-out' | 'revoked' | 'network') {
+  writeFileSync(control(), JSON.stringify({ verify: kind }));
+}
+/** The fake's session checks pass again. */
+export function restoreSession() {
+  rmSync(control(), { force: true });
+}
 
 export const header = (page: Page) => page.getByRole('banner');
 
