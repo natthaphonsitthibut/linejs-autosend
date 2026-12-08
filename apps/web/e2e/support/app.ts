@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test as base } from '@playwright/test'
 import { Client } from 'pg';
 
 const databaseUrl =
-  process.env.E2E_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5433/linejs_autosend_e2e';
+  process.env['E2E_DATABASE_URL'] ?? 'postgres://postgres:postgres@127.0.0.1:5433/linejs_autosend_e2e';
 
 /** Every journey starts from an empty database and a disconnected (fake) LINE account. */
 export const test = base.extend<{ fresh: undefined }>({
@@ -37,7 +37,7 @@ export async function box(locator: Locator) {
 
 /** Sets the round time through the time picker: hour column, minute column, then OK. */
 export async function setTime(page: Page, hhmm: string) {
-  const [h, m] = hhmm.split(':');
+  const [h = '', m = ''] = hhmm.split(':');
   await page.getByRole('button', { name: /^เวลาส่ง / }).click();
   const picker = page.getByRole('dialog', { name: 'เลือกเวลาส่ง' });
   await picker.getByRole('listbox', { name: 'ชั่วโมง' }).getByRole('option', { name: h, exact: true }).click();

@@ -32,8 +32,9 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
     res = await fetch(url, {
       method,
       cache: 'no-store',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(body === undefined
+        ? {}
+        : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError('ไม่สามารถติดต่อเซิร์ฟเวอร์ได้');

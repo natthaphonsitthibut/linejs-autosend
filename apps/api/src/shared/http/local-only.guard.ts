@@ -9,8 +9,8 @@ export class NotLocalRequest extends DomainError {
 }
 
 interface Incoming {
-  socket?: { remoteAddress?: string };
-  headers: Record<string, string | string[] | undefined>;
+  socket?: { remoteAddress?: string | undefined };
+  headers: { host?: string | undefined; origin?: string | string[] | undefined };
 }
 const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const localHost = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
@@ -21,7 +21,7 @@ const localOrigin = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
  * loopback socket, a local Host (blocks DNS rebinding) and no foreign Origin (blocks other sites' forms/fetches).
  */
 export function isLocal(req: Incoming) {
-  const host = String(req.headers.host ?? '');
+  const host = req.headers.host ?? '';
   const origin = req.headers.origin;
   return (
     loopback.has(req.socket?.remoteAddress ?? '') &&

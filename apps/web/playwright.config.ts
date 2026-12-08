@@ -5,18 +5,18 @@ import { join } from 'node:path';
 
 // Journeys run against the built app (pnpm build) with LINE faked and a throwaway PostgreSQL database.
 // E2E_DATABASE_URL must point at a database the suite may wipe.
-const port = Number(process.env.E2E_PORT ?? 4399);
+const port = Number(process.env['E2E_PORT'] ?? 4399);
 const databaseUrl =
-  process.env.E2E_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5433/linejs_autosend_e2e';
+  process.env['E2E_DATABASE_URL'] ?? 'postgres://postgres:postgres@127.0.0.1:5433/linejs_autosend_e2e';
 
 export default defineConfig({
   testDir: './e2e',
   // One server, one database and one fake LINE account: journeys run one at a time.
   workers: 1,
   fullyParallel: false,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  forbidOnly: !!process.env['CI'],
+  retries: process.env['CI'] ? 1 : 0,
+  reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     locale: 'th-TH',
@@ -24,7 +24,7 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     // Locally use the installed Chrome; CI installs Playwright's Chromium.
-    ...(process.env.CI ? {} : { channel: 'chrome' }),
+    ...(process.env['CI'] ? {} : { channel: 'chrome' }),
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } } },

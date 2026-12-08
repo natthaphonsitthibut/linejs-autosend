@@ -12,7 +12,7 @@ export class SessionMonitor implements OnApplicationBootstrap, OnApplicationShut
   static readonly everyMs = 10 * 60_000;
   private current: SessionState = { state: 'unchecked', checkedAt: null };
   private timer?: NodeJS.Timeout;
-  private running?: Promise<SessionState>;
+  private running?: Promise<SessionState> | undefined;
   private readonly log = new Logger('Session');
   constructor(
     private readonly line: LineGateway,

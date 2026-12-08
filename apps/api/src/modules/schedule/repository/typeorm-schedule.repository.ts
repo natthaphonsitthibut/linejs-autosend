@@ -16,13 +16,13 @@ export class TypeOrmScheduleRepository extends ScheduleRepository {
   }
   async get(id: number) {
     const row = await this.db.manager.findOneBy(ScheduleEntity, { id });
-    return row ? (await this.load(this.db.manager, [row]))[0] : null;
+    return row ? this.loadOne(this.db.manager, row) : null;
   }
   create(input: ScheduleInput) {
     return this.db.transaction(async (m) => {
       const row = await m.save(m.create(ScheduleEntity, { ...fields(input), updatedAt: new Date() }));
       await this.saveTargets(m, row.id, input);
-      return (await this.load(m, [row]))[0];
+      return this.loadOne(m, row);
     });
   }
   update(id: number, input: ScheduleInput) {
@@ -31,7 +31,7 @@ export class TypeOrmScheduleRepository extends ScheduleRepository {
       if (result.affected !== 1) return null;
       await m.delete(ScheduleTargetEntity, { scheduleId: id });
       await this.saveTargets(m, id, input);
-      return (await this.load(m, [await m.findOneByOrFail(ScheduleEntity, { id })]))[0];
+      return this.loadOne(m, await m.findOneByOrFail(ScheduleEntity, { id }));
     });
   }
   async remove(id: number) {
@@ -43,6 +43,11 @@ export class TypeOrmScheduleRepository extends ScheduleRepository {
       ScheduleTargetEntity,
       input.targets.map((t, position) => ({ scheduleId, position, ...t })),
     );
+  }
+  private async loadOne(m: EntityManager, row: ScheduleEntity): Promise<Schedule> {
+    const [schedule] = await this.load(m, [row]);
+    if (!schedule) throw new Error(`round ${row.id} did not load`);
+    return schedule;
   }
   private async load(m: EntityManager, rows: ScheduleEntity[]): Promise<Schedule[]> {
     if (!rows.length) return [];

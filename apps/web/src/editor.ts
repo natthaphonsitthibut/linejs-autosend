@@ -67,7 +67,7 @@ export class Editor implements OnInit {
     return this.days().includes(day);
   }
   togglePreview(i: number) {
-    if (this.targets()[i].preview) this.edit(i, { preview: null });
+    if (this.targets()[i]?.preview) this.edit(i, { preview: null });
     else void this.preview(i);
   }
 
@@ -109,12 +109,14 @@ export class Editor implements OnInit {
     });
   }
   copyToAll(i: number) {
-    const message = this.targets()[i].message;
+    const message = this.targets()[i]?.message;
+    if (message === undefined) return;
     this.targets.update((ts) => ts.map((t) => ({ ...t, message, preview: null })));
   }
 
   async preview(i: number) {
     const t = this.targets()[i];
+    if (!t) return;
     try {
       this.edit(i, {
         preview: (await api.preview(t, this.name() || 'รอบการส่ง', this.time())).text,
@@ -126,6 +128,7 @@ export class Editor implements OnInit {
   }
   async testSend(i: number) {
     const t = this.targets()[i];
+    if (!t) return;
     this.edit(i, { confirming: false, note: '' });
     try {
       await api.testSend(t, this.name() || 'การส่งทดสอบ');
