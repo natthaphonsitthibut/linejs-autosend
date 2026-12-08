@@ -9,7 +9,7 @@ const rows = (page: Page) =>
   sessions(page)
     .getByRole('row')
     .filter({ has: page.getByRole('cell') });
-const openHistory = (page: Page) => page.getByRole('button', { name: /^ประวัติการส่ง/ }).click();
+const openHistory = (page: Page) => page.getByRole('tab', { name: /^ประวัติการส่ง/ }).click();
 
 test('a dropped session shows when and why; reconnecting clears it; the history keeps both', async ({
   page,

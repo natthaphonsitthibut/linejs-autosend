@@ -3,8 +3,8 @@ import { addRound, box, connect, expect, header, test } from './support/app';
 test('tab underline sits on the header border and slides to the picked tab', async ({ page }) => {
   await page.goto('/');
   const indicator = page.locator('.tab-indicator');
-  const rounds = page.getByRole('button', { name: /^รอบการส่ง/ });
-  const history = page.getByRole('button', { name: /^ประวัติการส่ง/ });
+  const rounds = page.getByRole('tab', { name: /^รอบการส่ง/ });
+  const history = page.getByRole('tab', { name: /^ประวัติการส่ง/ });
   await expect(indicator).toHaveAttribute('data-ready', '1');
   await expect
     .poll(async () => Math.round((await box(indicator)).width))
@@ -22,16 +22,32 @@ test('tab underline sits on the header border and slides to the picked tab', asy
   await expect.poll(async () => Math.round((await box(indicator)).x)).toBe(Math.round(end));
 });
 
+test('the tabs are a tab list: arrow keys move between them and show their panel', async ({ page }) => {
+  await page.goto('/');
+  const rounds = page.getByRole('tab', { name: /^รอบการส่ง/ });
+  const history = page.getByRole('tab', { name: /^ประวัติการส่ง/ });
+  await expect(rounds).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toHaveCount(1);
+  await rounds.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(history).toBeFocused();
+  await expect(history).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: 'ประวัติการส่ง', level: 1 })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(rounds).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: 'รอบการส่ง', level: 1 })).toBeVisible();
+});
+
 test('both tab headings sit at the same height, empty or not', async ({ page }) => {
   await page.goto('/');
   const heading = (name: string) => page.getByRole('heading', { name, level: 1 });
   const top = async (name: string) => Math.round((await box(heading(name))).y);
   await expect(heading('รอบการส่ง')).toBeVisible();
   const empty = await top('รอบการส่ง');
-  await page.getByRole('button', { name: /^ประวัติการส่ง/ }).click();
+  await page.getByRole('tab', { name: /^ประวัติการส่ง/ }).click();
   await expect.poll(() => top('ประวัติการส่ง')).toBe(empty);
 
-  await page.getByRole('button', { name: /^รอบการส่ง/ }).click();
+  await page.getByRole('tab', { name: /^รอบการส่ง/ }).click();
   await connect(page);
   await addRound(page, { name: 'รอบเช้า', time: '08:00', days: 'ทุกวัน', groups: [1] });
   await expect.poll(() => top('รอบการส่ง')).toBe(empty);
@@ -69,7 +85,7 @@ for (const viewport of [
             requestAnimationFrame(frame);
           }),
       );
-      await page.getByRole('button', { name: tab }).click();
+      await page.getByRole('tab', { name: tab }).click();
       expect(await overflow).toBeLessThanOrEqual(0);
     }
   });
@@ -93,7 +109,7 @@ test('buttons keep their size when they change state', async ({ page }) => {
   const row = page.getByRole('row', { name: /รอบเช้า/ });
   await row.getByRole('button', { name: 'ส่งทันที' }).click();
   await row.getByRole('group', { name: 'ยืนยันการส่ง' }).getByRole('button', { name: 'ยืนยันการส่ง' }).click();
-  await page.getByRole('button', { name: /^ประวัติการส่ง/ }).click();
+  await page.getByRole('tab', { name: /^ประวัติการส่ง/ }).click();
   await expect(page.getByRole('row').filter({ hasText: 'ส่งสำเร็จ' })).toHaveCount(1);
 
   const refresh = page.getByRole('button', { name: 'ปรับปรุงข้อมูล' });
