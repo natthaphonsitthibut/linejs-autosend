@@ -1,0 +1,72 @@
+# linejs-autosend
+
+Schedule LINE group messages from your own LINE account. Set up rounds with a time and the days they run, choose the groups, write a message for each group, and see every send in the history. Everything is done in the web console; no commands needed after setup.
+
+pnpm monorepo:
+
+- `apps/api`: NestJS. It holds the scheduler, the delivery journal (PostgreSQL via TypeORM) and the LINEJS gateway.
+- `apps/web`: Angular console.
+
+## Run it
+
+```sh
+nvm use                 # Node 24 (.nvmrc)
+pnpm install
+cp .env.example .env
+pnpm db:up              # PostgreSQL 17 in Docker on 127.0.0.1:5433
+pnpm build
+pnpm start              # http://127.0.0.1:4314
+```
+
+Migrations run on start. To run them by hand: `pnpm migration:run` or `pnpm migration:revert`.
+
+Then, in the console:
+
+1. **Log in to LINE.** Scan the QR with the LINE app on your phone, then type the PIN the page shows. The session is saved to `apps/api/runtime/line-session.json` with `0600` permissions and is never committed.
+2. **Add a round.** Give it a name, a time (Bangkok), the days it runs, and its groups. Each group gets its own message.
+3. **Test it.** Use "ส่งทดสอบเข้ากลุ่มนี้" in the editor, or "ส่งตอนนี้" on a round. Each asks for confirmation first.
+
+To try the console without LINE, set `LINE_FAKE=1` in `.env`. Login, groups and sends are then simulated.
+
+## Messages
+
+Placeholders are filled when the message is sent:
+
+| Placeholder | Example |
+|---|---|
+| `{เลขที่}` | `TK-20261208-0800-1-03`: a ticket number, unique per round, day, time and group |
+| `{วันที่}` | `8 ธันวาคม 2569` |
+| `{วัน}` | `วันอังคาร` |
+| `{เวลา}` | `08:00` |
+| `{รอบ}` | the round's name |
+| `{กลุ่ม}` | the group's name |
+
+A newly added group starts with a case-notice template, which you can edit.
+
+## Delivery rules
+
+- **Due window.** A round runs at its set minute on its chosen days. If the server was down at that minute, the round still goes out when the server comes back, as long as that is within 15 minutes. A round saved after its time waits for the next day it runs.
+- **No double sends.** Before calling LINE, each `(round occurrence, group)` row is claimed as `sending` under a unique key in PostgreSQL. Polls, manual sends and several server processes therefore never send the same occurrence to a group twice. A crash leaves evidence: rows still `sending` at startup become `unknown`.
+- **Session check.** The LINE session is verified once per round. If it has expired, nothing is sent and every group is marked `failed`, which is safe to send again.
+- **Statuses:**
+
+  | Status | Meaning | Sent again? |
+  |---|---|---|
+  | `sent` | LINE returned a message ID for that group | no |
+  | `failed` | stopped before the send command ran | yes, on the next attempt or with "ส่งซ้ำ" |
+  | `unknown` | the send may have reached LINE (timeout, unreadable receipt, crash) | only by hand, after checking the group |
+
+- **Pacing.** LINEJS CLI calls run one at a time, with a 1.2 s gap between groups.
+- **Local-only API.** The server listens on `127.0.0.1` only. The API also refuses requests whose Host or Origin is not this machine, so other websites cannot use your LINE account through it.
+
+## Tests
+
+```sh
+pnpm test                                  # unit + service tests (in-memory repositories)
+TEST_DATABASE_URL=postgres://… pnpm test   # also runs the TypeORM repositories against a real, throwaway PostgreSQL
+```
+
+## Notes
+
+- LINEJS is an unofficial client for a personal LINE account. Automated sending can get the account limited by LINE, so use an account you are prepared to risk.
+- Planned: a LINE Official Account webhook. LINEJS would post a short `แจ้งเคส {เลขที่}` line, and the OA would reply with a Flex card listing the cases and a "รับทราบ" button. Replies are free, and each acknowledgement would be stored against its ticket.
