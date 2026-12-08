@@ -45,7 +45,7 @@ test('resend: missing is DeliveryNotFound, sent is DeliveryNotResendable', async
 const at = { runKey: 'k', date: '2026-12-08', time: '08:00', trigger: 'manual' };
 
 test('groups while LINE is not connected is GroupsUnavailable', async () => {
-  const line = new FakeLineGateway(1);
+  const line = new FakeLineGateway({ stepMs: 1 });
   const events = new Events();
   const account = new AccountService(line, new SessionMonitor(line, events), events);
   await assert.rejects(account.groups(), typed(GroupsUnavailable));

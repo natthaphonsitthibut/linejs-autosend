@@ -1,14 +1,39 @@
 import { Account, BeforeSendError, Group, LineGateway, LoginState } from '../port/line';
 
-/** Stand-in for LINE (LINE_FAKE=1): same contract, no network. For UI checks and demos only. */
+export interface FakeLineOptions {
+  /** Time per QR → PIN → done step of the fake login. */
+  stepMs?: number;
+  /** How long one send takes. */
+  sendDelayMs?: number;
+}
+
+/**
+ * Stand-in for LINE (LINE_FAKE=1 and tests): same contract, no network. Tests steer failures through
+ * `verifyError` and `sendError(groupId)`; `sent` lists what may have reached the groups.
+ */
 export class FakeLineGateway extends LineGateway {
   private state: LoginState = { step: 'idle' };
   private name: string | null = null;
   private timers: NodeJS.Timeout[] = [];
   private count = 0;
+  private readonly stepMs: number;
+  private readonly sendDelayMs: number;
   readonly sent: { groupId: string; text: string }[] = [];
-  constructor(private readonly stepMs = Number(process.env.LINE_FAKE_STEP_MS) || 1500) {
+  /** When set, the session check fails with it. */
+  verifyError: Error | null = null;
+  /** Decides per group whether a send fails: BeforeSendError = not sent, any other error = outcome unknown. */
+  sendError: (groupId: string) => Error | null = () => null;
+
+  constructor({ stepMs = 1500, sendDelayMs = 200 }: FakeLineOptions = {}) {
     super();
+    this.stepMs = stepMs;
+    this.sendDelayMs = sendDelayMs;
+  }
+
+  /** Connects at once, skipping the QR and PIN steps. */
+  connect(name = 'บัญชีทดสอบ') {
+    this.name = name;
+    this.state = { step: 'idle' };
   }
 
   async account(): Promise<Account> {
@@ -57,11 +82,15 @@ export class FakeLineGateway extends LineGateway {
     }));
   }
   async verify() {
+    if (this.verifyError) throw this.verifyError;
     if (!this.name) throw new BeforeSendError('session');
   }
   async send(groupId: string, text: string) {
-    await new Promise((r) => setTimeout(r, 200));
+    if (this.sendDelayMs) await new Promise((r) => setTimeout(r, this.sendDelayMs));
+    const error = this.sendError(groupId);
+    if (error instanceof BeforeSendError) throw error;
     this.sent.push({ groupId, text });
+    if (error) throw error;
     return `fake-${++this.count}`;
   }
   private later(step: number, work: () => void) {

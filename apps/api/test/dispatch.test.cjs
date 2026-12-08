@@ -15,7 +15,7 @@ test('a round sends each group its own message once, with its own ticket', async
   );
   assert.equal(line.sent[1].text, `เคส TK-20261208-0800-${s.id}-02 ถึง เขต 2 รอบ รอบเช้า 08:00`);
   assert.deepEqual(Object.values(await statuses(journal)), ['sent', 'sent', 'sent']);
-  assert.equal((await journal.recent(1))[0].receipt, 'msg-3');
+  assert.equal((await journal.recent(1))[0].receipt, 'fake-3');
 });
 
 test('the same occurrence started twice at once sends once', async () => {
@@ -64,7 +64,7 @@ test('only the group that failed before sending is retried', async () => {
   assert.equal(again.claimed, 1);
   assert.deepEqual(
     line.sent.map((x) => x.groupId),
-    [group(1), group(2), group(3), group(3)],
+    [group(1), group(2), group(3)],
   );
   assert.equal((await statuses(journal))[group(3)], 'sent');
 });

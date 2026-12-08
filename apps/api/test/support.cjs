@@ -1,27 +1,13 @@
 const { BeforeSendError } = require('../dist/port/line.js');
+const { FakeLineGateway } = require('../dist/gateway/fake-line.js');
 const { InMemoryDeliveries, InMemorySchedules } = require('../dist/repository/in-memory-store.js');
 const { DispatchService } = require('../dist/service/dispatch.js');
 
 const group = (n) => 'c' + String(n).padStart(32, '0');
-// Fake LINE: records sends; `verifyError` / `sendError(groupId)` decide failures.
-class FakeLine {
-  constructor() {
-    this.sent = [];
-    this.verifyError = null;
-    this.sendError = () => null;
-  }
-  async verify() {
-    if (this.verifyError) throw this.verifyError;
-  }
-  async send(groupId, text) {
-    this.sent.push({ groupId, text });
-    const error = this.sendError(groupId);
-    if (error) throw error;
-    return 'msg-' + this.sent.length;
-  }
-}
 function setup({ schedules = new InMemorySchedules(), journal = new InMemoryDeliveries() } = {}) {
-  const line = new FakeLine();
+  // LINE faked at the edge: connected, instant sends; `verifyError` / `sendError(groupId)` decide failures.
+  const line = new FakeLineGateway({ sendDelayMs: 0 });
+  line.connect();
   const dispatch = new DispatchService(line, journal);
   dispatch.pauseMs = 0;
   return { line, schedules, journal, dispatch };
@@ -62,9 +48,8 @@ async function startApi(databaseUrl) {
   const { DataSource } = require('typeorm');
   const { AppModule } = require('../dist/app.module.js');
   const { LineGateway } = require('../dist/port/line.js');
-  const { FakeLineGateway } = require('../dist/gateway/fake-line.js');
   const { DispatchService } = require('../dist/service/dispatch.js');
-  const line = new FakeLineGateway(5);
+  const line = new FakeLineGateway({ stepMs: 5, sendDelayMs: 0 });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(LineGateway)
     .useValue(line)
@@ -127,4 +112,4 @@ async function startApi(databaseUrl) {
   return api;
 }
 
-module.exports = { BeforeSendError, FakeLine, group, setup, input, run, until, startApi };
+module.exports = { BeforeSendError, group, setup, input, run, until, startApi };

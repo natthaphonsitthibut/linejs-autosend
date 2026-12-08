@@ -95,7 +95,7 @@ test('claim → send → finish, retry after failure, unknown not reclaimed, res
     [rows[group(1)].status, rows[group(2)].status, rows[group(3)].status],
     ['sent', 'failed', 'unknown'],
   );
-  assert.equal(rows[group(1)].receipt, 'msg-1');
+  assert.equal(rows[group(1)].receipt, 'fake-1');
   w.line.sendError = () => null;
   const again = await run(w.dispatch, w.dispatch.claims(s, s.targets, at(2)));
   assert.equal(again.claimed, 1);
