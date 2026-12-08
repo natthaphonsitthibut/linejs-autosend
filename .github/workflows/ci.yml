@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: linejs_autosend_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/linejs_autosend_test
+      E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/linejs_autosend_e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      # Unit, service and PostgreSQL repository tests (TEST_DATABASE_URL).
+      - run: pnpm test
+      - run: PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE linejs_autosend_e2e'
+      - run: pnpm --filter @linejs-autosend/web exec playwright install --with-deps chromium
+      # Journeys against the built app with LINE faked (LINE_FAKE=1).
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

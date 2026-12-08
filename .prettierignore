@@ -1,0 +1,7 @@
+dist
+coverage
+.angular
+pnpm-lock.yaml
+playwright-report
+test-results
+apps/api/test/fixtures
