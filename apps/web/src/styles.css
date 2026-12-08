@@ -43,7 +43,8 @@
   --z-toast: 40;
 
   --font: 'IBM Plex Sans Thai', 'Sukhumvit Set', 'Noto Sans Thai', system-ui, sans-serif;
-  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Numbers use the same family with tabular figures: aligned columns without a typewriter look. */
+  --mono: var(--font);
 
   color-scheme: light;
   font-family: var(--font);
@@ -98,9 +99,8 @@ textarea {
   color: inherit;
 }
 .mono {
-  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+  font-feature-settings: 'tnum';
 }
 .muted {
   color: var(--ink-2);
@@ -1860,7 +1860,7 @@ textarea {
   width: 100%;
   height: 44px;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   padding: 0 12px;
   border: 1px solid var(--line-2);
@@ -1883,6 +1883,7 @@ textarea {
   font-size: 1.25rem;
   font-weight: 500;
   letter-spacing: -0.01em;
+  line-height: 42px;
 }
 .tp-unit {
   color: var(--ink-2);
@@ -1890,6 +1891,7 @@ textarea {
 }
 .tp-icon {
   margin-left: auto;
+  align-self: center;
   color: var(--ink-2);
   --ng-icon__size: 18px;
 }
@@ -1903,9 +1905,9 @@ textarea {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-pop);
-  padding: 10px;
+  padding: 12px;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   transform-origin: top center;
   transition:
     opacity var(--mid) var(--ease),
@@ -1916,68 +1918,93 @@ textarea {
   }
 }
 .tp-columns {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 0;
 }
 .tp-col {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 .tp-col-label {
   font-size: 0.75rem;
   color: var(--ink-2);
   text-align: center;
 }
-.tp-list {
-  height: 196px;
-  overflow-y: auto;
-  scroll-snap-type: y proximity;
-  overscroll-behavior: contain;
+/* A wheel: one quiet band runs across both columns; the chosen values sit in it, the rest fade out. */
+.tp-columns::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--row) * 2);
+  height: var(--row);
   border-radius: var(--radius-sm);
   background: var(--sunken);
-  padding: 4px;
-  scrollbar-width: thin;
+  pointer-events: none;
+}
+.tp-columns {
+  --row: 36px;
+}
+.tp-list {
+  position: relative;
+  height: calc(var(--row) * 5);
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  padding-block: calc(var(--row) * 2);
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  scrollbar-width: none;
+}
+.tp-list::-webkit-scrollbar {
+  display: none;
 }
 .tp-list:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 .tp-option {
-  height: 34px;
+  height: var(--row);
   display: grid;
   place-items: center;
-  border-radius: 6px;
   cursor: pointer;
   scroll-snap-align: center;
-  font-size: 0.9375rem;
-  color: var(--ink-2);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
   transition:
-    background-color var(--fast) var(--ease),
-    color var(--fast) var(--ease);
+    color var(--fast) var(--ease),
+    font-size var(--fast) var(--ease);
 }
 .tp-option:hover {
-  background: var(--hover);
   color: var(--ink);
 }
 .tp-option[aria-selected='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 500;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 1.125rem;
 }
 .tp-foot {
   display: grid;
   gap: 10px;
   border-top: 1px solid var(--line);
-  padding-top: 10px;
-}
-.tp-foot > .btn {
-  justify-self: end;
+  padding-top: 12px;
 }
 .tp-quick {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
-  flex-wrap: wrap;
+}
+.tp-quick .chip-time {
+  padding: 0;
+  height: 28px;
+  font-size: 0.75rem;
+}
+.tp-foot > .btn {
+  width: 100%;
+  justify-self: stretch;
 }
 
 /* ───────── Group combobox ───────── */

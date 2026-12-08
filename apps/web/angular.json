@@ -16,8 +16,6 @@
               "@fontsource/ibm-plex-sans-thai/400.css",
               "@fontsource/ibm-plex-sans-thai/500.css",
               "@fontsource/ibm-plex-sans-thai/600.css",
-              "@fontsource/ibm-plex-mono/400.css",
-              "@fontsource/ibm-plex-mono/500.css",
               "src/styles.css"
             ],
             "outputPath": "dist",

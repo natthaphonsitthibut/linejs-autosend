@@ -12,7 +12,6 @@
     "@angular/common": "^22.3.2",
     "@angular/core": "^22.3.2",
     "@angular/platform-browser": "^22.3.2",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans-thai": "^5.3.1",
     "@ng-icons/core": "^36.2.0",
     "@ng-icons/lucide": "^36.2.0",

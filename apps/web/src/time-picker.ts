@@ -118,8 +118,10 @@ export class TimePicker {
     // Centre the chosen hour and minute once the panel is in the DOM, then focus the hour column.
     requestAnimationFrame(() => {
       const panel = this.host.nativeElement.querySelector('.tp-panel');
-      panel?.querySelectorAll<HTMLElement>('[aria-selected=true]').forEach((o) => {
-        o.scrollIntoView({ block: 'center' });
+      panel?.querySelectorAll<HTMLElement>('.tp-list').forEach((list) => {
+        const chosen = list.querySelector<HTMLElement>('[aria-selected=true]');
+        // Centre the chosen value inside its own column without scrolling the page.
+        if (chosen) list.scrollTop = chosen.offsetTop - list.clientHeight / 2 + chosen.offsetHeight / 2;
       });
       panel?.querySelector<HTMLElement>('.tp-list')?.focus();
     });
@@ -145,7 +147,9 @@ export class TimePicker {
       this.pick(col, next);
       const list = event.currentTarget as HTMLElement;
       requestAnimationFrame(() =>
-        list.querySelector<HTMLElement>('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }),
+        list
+          .querySelector<HTMLElement>('[aria-selected=true]')
+          ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
       );
     } else if (event.key === 'Enter') {
       event.preventDefault();
