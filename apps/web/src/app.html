@@ -39,11 +39,12 @@
 
   @if (!editing()) {
     <nav class="tabs" aria-label="เมนูหลัก">
-      <button type="button" class="tab" [attr.aria-current]="view() === 'rounds' ? 'page' : null" (click)="view.set('rounds')">
+      <span class="tab-indicator" #indicator aria-hidden="true"></span>
+      <button #tab type="button" class="tab" [attr.aria-current]="view() === 'rounds' ? 'page' : null" (click)="go('rounds')">
         <ng-icon name="lucideCalendarClock" />รอบการส่ง
         @if (schedules(); as list) { <span class="count">{{ list.length }}</span> }
       </button>
-      <button type="button" class="tab" [attr.aria-current]="view() === 'history' ? 'page' : null" (click)="view.set('history')">
+      <button #tab type="button" class="tab" [attr.aria-current]="view() === 'history' ? 'page' : null" (click)="go('history')">
         <ng-icon name="lucideHistory" />ประวัติการส่ง
         @if (attention()) { <span class="count alert" [attr.aria-label]="attention() + ' รายการต้องตรวจสอบ'">{{ attention() }}</span> }
       </button>
@@ -75,42 +76,42 @@
         <h2 id="connect-title">เชื่อมต่อบัญชี LINE</h2>
       </div>
 
-      @switch (login().step) {
-        @case ('starting') {
-          <div class="qr-frame skeleton" aria-hidden="true"></div>
-          <p class="connect-copy muted" role="status">กำลังขอคิวอาร์โค้ดจาก LINE</p>
-        }
-        @case ('scan') {
-          @if (login(); as l) { @if (l.step === 'scan') {
+      @if (login().step === 'failed') {
+        @if (login(); as l) { @if (l.step === 'failed') {
+          <p class="callout bad connect-error" role="alert"><ng-icon name="lucideCircleAlert" />{{ l.reason }}</p>
+        } }
+      } @else {
+        @let l = login();
+        <!-- Same three slots in every step, each with a fixed size, so the panel never jumps. -->
+        <div class="connect-media">
+          @if (l.step === 'scan') {
             <div class="qr-frame" [class.expiring]="(loginLeft() ?? 999) <= 30"><app-qr [grid]="l.qr" /></div>
-            <div class="countdown" [class.expiring]="(loginLeft() ?? 999) <= 30">
-              <span>คิวอาร์โค้ดหมดอายุใน <span class="mono">{{ loginClock() }}</span> นาที</span>
-              <span class="meter" aria-hidden="true"><span [style.transform]="'scaleX(' + (loginLeft() ?? 0) / loginTotal + ')'"></span></span>
-            </div>
-            <div class="connect-copy">
-              <p class="lead">สแกนคิวอาร์โค้ดด้วยแอปพลิเคชัน LINE บนโทรศัพท์มือถือ</p>
-              <p class="muted">เปิด LINE แล้วแตะไอคอนสแกนที่ช่องค้นหา เมื่อสแกนแล้ว ระบบจะแสดงรหัส PIN ที่หน้านี้</p>
-            </div>
-          } }
-        }
-        @case ('pin') {
-          @if (login(); as l) { @if (l.step === 'pin') {
-            <p class="pin" aria-label="รหัส PIN">{{ l.pin }}</p>
-            <div class="countdown" [class.expiring]="(loginLeft() ?? 999) <= 30">
-              <span>รหัส PIN หมดอายุใน <span class="mono">{{ loginClock() }}</span> นาที</span>
-              <span class="meter" aria-hidden="true"><span [style.transform]="'scaleX(' + (loginLeft() ?? 0) / loginTotal + ')'"></span></span>
-            </div>
-            <div class="connect-copy">
-              <p class="lead">กรอกรหัส PIN นี้ในแอปพลิเคชัน LINE</p>
-              <p class="muted">เมื่อยืนยันแล้ว หน้านี้จะเปลี่ยนเป็นสถานะเชื่อมต่อโดยอัตโนมัติ</p>
-            </div>
-          } }
-        }
-        @case ('failed') {
-          @if (login(); as l) { @if (l.step === 'failed') {
-            <p class="callout bad connect-error" role="alert"><ng-icon name="lucideCircleAlert" />{{ l.reason }}</p>
-          } }
-        }
+          } @else if (l.step === 'pin') {
+            <div class="pin-frame"><p class="pin" aria-label="รหัส PIN">{{ l.pin }}</p></div>
+          } @else {
+            <div class="qr-frame skeleton" aria-hidden="true"></div>
+          }
+        </div>
+
+        <div class="countdown" [class.expiring]="(loginLeft() ?? 999) <= 30">
+          @if (loginLeft() !== null) {
+            <span>{{ l.step === 'pin' ? 'รหัส PIN' : 'คิวอาร์โค้ด' }}หมดอายุใน <span class="mono">{{ loginClock() }}</span> นาที</span>
+            <span class="meter" aria-hidden="true"><span [style.transform]="'scaleX(' + (loginLeft() ?? 0) / loginTotal + ')'"></span></span>
+          } @else {
+            <span role="status">กำลังขอคิวอาร์โค้ดจาก LINE</span>
+            <span class="meter skeleton" aria-hidden="true"></span>
+          }
+        </div>
+
+        <div class="connect-copy">
+          @if (l.step === 'pin') {
+            <p class="lead">กรอกรหัส PIN นี้ในแอปพลิเคชัน LINE</p>
+            <p class="muted">เมื่อยืนยันแล้ว หน้านี้จะเปลี่ยนเป็นสถานะเชื่อมต่อโดยอัตโนมัติ</p>
+          } @else {
+            <p class="lead">สแกนคิวอาร์โค้ดด้วยแอปพลิเคชัน LINE บนโทรศัพท์มือถือ</p>
+            <p class="muted">เปิด LINE แล้วแตะไอคอนสแกนที่ช่องค้นหา เมื่อสแกนแล้ว ระบบจะแสดงรหัส PIN ที่หน้านี้</p>
+          }
+        </div>
       }
 
       <div class="connect-actions">
@@ -129,13 +130,15 @@
       [placeholders]="st.placeholders" [defaultMessage]="st.defaultMessage"
       (saved)="saved($event)" (closed)="editing.set(null)" (reloadGroups)="loadGroups()" (sent)="testSent($event)" />
   } @else if (view() === 'rounds') {
-    <section aria-labelledby="rounds-title">
+    <section class="view" [attr.data-slide]="slide()" aria-labelledby="rounds-title">
       <div class="section-head">
         <div>
           <h1 id="rounds-title">รอบการส่ง</h1>
-          @if (schedules(); as list) { @if (list.length) {
-            <p class="muted">ทั้งหมด {{ list.length }} รอบ · เปิดใช้งาน {{ activeCount() }} รอบ</p>
-          } }
+          <p class="muted">
+            @if (schedules(); as list) {
+              @if (list.length) { ทั้งหมด {{ list.length }} รอบ · เปิดใช้งาน {{ activeCount() }} รอบ } @else { ยังไม่มีรอบการส่ง }
+            } @else { <span class="line-skeleton skeleton" aria-hidden="true"></span> }
+          </p>
         </div>
         @if (schedules()?.length) { <button type="button" class="btn primary" (click)="edit('new')"><ng-icon name="lucidePlus" />เพิ่มรอบการส่ง</button> }
       </div>
@@ -164,7 +167,7 @@
                 <strong>ระบบส่งตามกำหนด</strong>
                 <span>ตรวจสอบผลการส่งของแต่ละกลุ่มได้ที่ประวัติการส่ง</span>
                 <div class="start-action">
-                  <button type="button" class="btn sm" (click)="view.set('history')"><ng-icon name="lucideHistory" />ดูประวัติการส่ง</button>
+                  <button type="button" class="btn sm" (click)="go('history')"><ng-icon name="lucideHistory" />ดูประวัติการส่ง</button>
                 </div>
               </li>
             </ol>
@@ -229,16 +232,18 @@
       }
     </section>
   } @else {
-    <section aria-labelledby="history-title">
+    <section class="view" [attr.data-slide]="slide()" aria-labelledby="history-title">
       <div class="section-head">
         <div>
           <h1 id="history-title">ประวัติการส่ง</h1>
-          @if (history(); as rows) { @if (rows.length) {
-            <p class="muted">{{ rows.length }} รายการล่าสุด@if (attention()) { · <span class="warn-text">ต้องตรวจสอบ {{ attention() }} รายการ</span> }</p>
-          } }
+          <p class="muted">
+            @if (history(); as rows) {
+              @if (rows.length) { {{ rows.length }} รายการล่าสุด@if (attention()) { · <span class="warn-text">ต้องตรวจสอบ {{ attention() }} รายการ</span> } } @else { ยังไม่มีรายการ }
+            } @else { <span class="line-skeleton skeleton" aria-hidden="true"></span> }
+          </p>
         </div>
-        <button type="button" class="btn" (click)="refreshSoon()">
-          <ng-icon name="lucideRefreshCw" />ปรับปรุงข้อมูล
+        <button type="button" class="btn" [class.spinning]="refreshing()" [attr.aria-busy]="refreshing()" (click)="refresh()">
+          <ng-icon class="spin" name="lucideRefreshCw" />{{ refreshing() ? 'กำลังปรับปรุงข้อมูล' : 'ปรับปรุงข้อมูล' }}
         </button>
       </div>
 

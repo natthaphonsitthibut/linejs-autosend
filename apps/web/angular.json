@@ -20,7 +20,8 @@
               "@fontsource/ibm-plex-mono/500.css",
               "src/styles.css"
             ],
-            "outputPath": "dist"
+            "outputPath": "dist",
+            "outputHashing": "all"
           }
         },
         "serve": {

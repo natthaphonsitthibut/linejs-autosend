@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, OnDestroy, OnInit, signal, viewChild, viewChildren } from '@angular/core';
 import { AccountStatus, api, ApiError, daysLabel, Delivery, formatStamp, formatWhen, Group, LoginState, ScheduleView, Settings, statusLabel, week } from './api';
 import { NgIcon } from '@ng-icons/core';
 import { Editor } from './editor';
@@ -25,6 +25,9 @@ export class App implements OnInit, OnDestroy {
   readonly week = week;
 
   readonly view = signal<View>('rounds');
+  /** Which way the content slides when the tab changes: towards the tab that was picked. */
+  readonly slide = signal<'from-left' | 'from-right' | 'none'>('none');
+  readonly refreshing = signal(false);
   readonly settings = signal<Settings | null>(null);
   readonly account = signal<AccountStatus | null>(null);
   readonly login = signal<LoginState>({ step: 'idle' });
@@ -56,6 +59,35 @@ export class App implements OnInit, OnDestroy {
   private ticker?: ReturnType<typeof setInterval>;
   readonly loginStep = computed(() => ({ starting: 1, scan: 1, pin: 2, done: 3, failed: 0, idle: 0 })[this.login().step]);
 
+  private readonly tabEls = viewChildren<ElementRef<HTMLElement>>('tab');
+  private readonly indicator = viewChild<ElementRef<HTMLElement>>('indicator');
+  private readonly onResize = () => this.placeIndicator();
+  private readonly tabSizes = new ResizeObserver(() => this.placeIndicator());
+
+  constructor() {
+    // Slide the tab underline to the active tab after every render that changes the view.
+    afterRenderEffect({
+      write: () => {
+        this.view();
+        const tabs = this.tabEls().map(t => t.nativeElement);
+        // Tabs change width when fonts load or a count badge appears; keep the underline matched.
+        this.tabSizes.disconnect();
+        tabs.forEach(t => this.tabSizes.observe(t));
+        this.placeIndicator();
+      },
+    });
+    window.addEventListener('resize', this.onResize);
+  }
+  private placeIndicator() {
+    const bar = this.indicator()?.nativeElement;
+    const tab = this.tabEls()[this.view() === 'rounds' ? 0 : 1]?.nativeElement;
+    if (!bar || !tab) return;
+    bar.style.width = tab.offsetWidth + 'px';
+    bar.style.transform = `translateX(${tab.offsetLeft}px)`;
+    // No slide on the first placement; animate every move after that.
+    if (!bar.dataset['ready']) requestAnimationFrame(() => { bar.dataset['ready'] = '1'; });
+  }
+
   private seen: Set<number> | null = null;
   private timer?: ReturnType<typeof setTimeout>;
   private loginTimer?: ReturnType<typeof setTimeout>;
@@ -65,7 +97,7 @@ export class App implements OnInit, OnDestroy {
     if (this.loggedIn()) void this.loadGroups();
     this.loop();
   }
-  ngOnDestroy() { clearTimeout(this.timer); clearTimeout(this.loginTimer); clearInterval(this.ticker); }
+  ngOnDestroy() { clearTimeout(this.timer); clearTimeout(this.loginTimer); clearInterval(this.ticker); window.removeEventListener('resize', this.onResize); this.tabSizes.disconnect(); }
 
   /** Keeps history and next-run times current: every 2 s while something is sending, otherwise every 15 s. */
   private loop() {
@@ -184,6 +216,19 @@ export class App implements OnInit, OnDestroy {
   }
   testSent(group: string) { this.toasts.show('ส่งข้อความทดสอบไปยัง "' + group + '" แล้ว'); void this.refreshSoon(); }
   async refreshSoon() { await this.loadHistory(); this.loop(); }
+  go(next: View) {
+    if (next === this.view()) return;
+    this.slide.set(next === 'history' ? 'from-right' : 'from-left');
+    this.view.set(next);
+  }
+  /** Spins the icon for at least one full turn so a fast reload still reads as "refreshed". */
+  async refresh() {
+    if (this.refreshing()) return;
+    this.refreshing.set(true);
+    await Promise.all([this.loadHistory(), this.loadSchedules(), new Promise(r => setTimeout(r, 700))]);
+    this.refreshing.set(false);
+    this.loop();
+  }
 
   asking(kind: NonNullable<Confirm>['kind'], id: number) { const c = this.confirm(); return c?.kind === kind && c.id === id; }
   ask(kind: NonNullable<Confirm>['kind'], id: number) { this.confirm.set({ kind, id }); }
