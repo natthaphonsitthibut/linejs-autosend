@@ -11,9 +11,11 @@
   <div class="editor-grid">
     <aside class="editor-side">
       <h2 class="group-title">ข้อมูลรอบการส่ง</h2>
-      <label class="field">
-        <span class="label">ชื่อรอบการส่ง</span>
+      <div class="field">
+        <label hlmLabel for="round-name">ชื่อรอบการส่ง</label>
         <input
+          hlmInput
+          id="round-name"
           type="text"
           name="name"
           maxlength="80"
@@ -22,13 +24,13 @@
           [value]="name()"
           (input)="name.set($any($event.target).value)"
         />
-      </label>
+      </div>
       <div class="field">
-        <span class="label" id="time-label">เวลาส่ง</span>
+        <span hlmLabel id="time-label">เวลาส่ง</span>
         <app-time-picker [(value)]="time" label="เวลาส่ง" [quick]="quickTimes" />
       </div>
       <fieldset class="field">
-        <legend class="label">วันที่ส่ง</legend>
+        <legend hlmLabel>วันที่ส่ง</legend>
         <div class="days">
           @for (w of week; track w.day) {
           <label class="day" [title]="'วัน' + w.long">
@@ -52,7 +54,7 @@
         </div>
       </fieldset>
       <div class="field flex items-center justify-between">
-        <span class="label" id="enabled-label">เปิดใช้งาน</span>
+        <span hlmLabel id="enabled-label">เปิดใช้งาน</span>
         <label class="switch">
           <input
             type="checkbox"
@@ -134,6 +136,7 @@
           <label class="field">
             <span class="sr-only">ข้อความสำหรับ {{ t.groupName }}</span>
             <textarea
+              hlmTextarea
               #area
               rows="7"
               maxlength="5000"
