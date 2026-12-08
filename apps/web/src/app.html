@@ -54,15 +54,17 @@
       @if (a.loggedIn) { @if (asking('logout', 0)) {
       <div class="confirm" role="group" aria-label="ยืนยันการยกเลิกการเชื่อมต่อ">
         <span>รอบการส่งทั้งหมดจะหยุดส่งจนกว่าจะเชื่อมต่อใหม่</span>
-        <button type="button" class="btn danger sm" (click)="logout()">ยกเลิกการเชื่อมต่อ</button>
-        <button type="button" class="btn quiet sm" (click)="confirm.set(null)">ไม่ใช่</button>
+        <button type="button" hlmBtn variant="destructive" size="sm" (click)="logout()">
+          ยกเลิกการเชื่อมต่อ
+        </button>
+        <button type="button" hlmBtn variant="ghost" size="sm" (click)="confirm.set(null)">ไม่ใช่</button>
       </div>
       } @else {
-      <button type="button" class="btn quiet sm" (click)="ask('logout', 0)">
+      <button type="button" hlmBtn variant="ghost" size="sm" (click)="ask('logout', 0)">
         <ng-icon name="lucideLogOut" />ยกเลิกการเชื่อมต่อ
       </button>
       } } @else if (!loggingIn()) {
-      <button type="button" class="btn line sm" (click)="startLogin()">
+      <button type="button" hlmBtn variant="line" size="sm" (click)="startLogin()">
         <ng-icon name="simpleLine" />เชื่อมต่อบัญชี LINE
       </button>
       }
@@ -102,7 +104,7 @@
   @if (loadError()) {
   <section class="callout bad" role="alert">
     <p><strong>ไม่สามารถโหลดข้อมูลได้</strong> {{ loadError() }}</p>
-    <button type="button" class="btn sm" (click)="retryLoad()">ลองอีกครั้ง</button>
+    <button type="button" hlmBtn size="sm" (click)="retryLoad()">ลองอีกครั้ง</button>
   </section>
   } @if (expired() && !loggingIn()) {
   <section class="callout warn session-alert" role="alert">
@@ -112,7 +114,7 @@
         <span class="muted">รอบการส่งจะไม่สามารถส่งได้จนกว่าจะเชื่อมต่อใหม่</span></span
       >
     </p>
-    <button type="button" class="btn line sm" (click)="startLogin()">
+    <button type="button" hlmBtn variant="line" size="sm" (click)="startLogin()">
       <ng-icon name="simpleLine" />เชื่อมต่อใหม่
     </button>
   </section>
@@ -185,12 +187,12 @@
 
     <div class="connect-actions">
       @if (login().step === 'failed') {
-      <button type="button" class="btn" (click)="closeLogin()">ปิด</button>
-      <button type="button" class="btn line" (click)="startLogin()">
+      <button type="button" hlmBtn (click)="closeLogin()">ปิด</button>
+      <button type="button" hlmBtn variant="line" (click)="startLogin()">
         <ng-icon name="simpleLine" />เริ่มเชื่อมต่อใหม่
       </button>
       } @else {
-      <button type="button" class="btn" (click)="closeLogin()">ยกเลิกการเชื่อมต่อ</button>
+      <button type="button" hlmBtn (click)="closeLogin()">ยกเลิกการเชื่อมต่อ</button>
       }
     </div>
   </section>
@@ -220,7 +222,7 @@
         </p>
       </div>
       @if (schedules()?.length) {
-      <button type="button" class="btn primary" (click)="edit('new')">
+      <button type="button" hlmBtn variant="default" (click)="edit('new')">
         <ng-icon name="lucidePlus" />เพิ่มรอบการส่ง
       </button>
       }
@@ -236,7 +238,14 @@
           <div class="start-action">
             @if (loggedIn()) { <span class="done-text"><ng-icon name="lucideCheck" />เชื่อมต่อแล้ว</span> } @else
             {
-            <button type="button" class="btn line sm" [disabled]="loggingIn()" (click)="startLogin()">
+            <button
+              type="button"
+              hlmBtn
+              variant="line"
+              size="sm"
+              [disabled]="loggingIn()"
+              (click)="startLogin()"
+            >
               <ng-icon name="simpleLine" />เชื่อมต่อบัญชี LINE
             </button>
             }
@@ -246,7 +255,7 @@
           <strong>สร้างรอบการส่ง</strong>
           <span>กำหนดเวลา วันที่ส่ง กลุ่มปลายทาง และข้อความของแต่ละกลุ่ม</span>
           <div class="start-action">
-            <button type="button" class="btn primary sm" (click)="edit('new')">
+            <button type="button" hlmBtn variant="default" size="sm" (click)="edit('new')">
               <ng-icon name="lucidePlus" />เพิ่มรอบการส่ง
             </button>
           </div>
@@ -255,7 +264,7 @@
           <strong>ระบบส่งตามกำหนด</strong>
           <span>ตรวจสอบผลการส่งของแต่ละกลุ่มได้ที่ประวัติการส่ง</span>
           <div class="start-action">
-            <button type="button" class="btn sm" (click)="go('history')">
+            <button type="button" hlmBtn size="sm" (click)="go('history')">
               <ng-icon name="lucideHistory" />ดูประวัติการส่ง
             </button>
           </div>
@@ -311,22 +320,29 @@
               @if (asking('send', s.id)) {
               <div class="confirm" role="group" aria-label="ยืนยันการส่ง">
                 <span>ส่งไปยัง {{ s.targets.length }} กลุ่มขณะนี้</span>
-                <button type="button" class="btn primary sm" (click)="sendNow(s)">ยืนยันการส่ง</button>
-                <button type="button" class="btn quiet sm" (click)="confirm.set(null)">ยกเลิก</button>
+                <button type="button" hlmBtn variant="default" size="sm" (click)="sendNow(s)">
+                  ยืนยันการส่ง
+                </button>
+                <button type="button" hlmBtn variant="ghost" size="sm" (click)="confirm.set(null)">
+                  ยกเลิก
+                </button>
               </div>
               } @else if (asking('remove', s.id)) {
               <div class="confirm" role="group" aria-label="ยืนยันการลบ">
                 <span>ลบรอบการส่งนี้ ประวัติการส่งจะยังคงอยู่</span>
-                <button type="button" class="btn danger sm" (click)="remove(s)">ลบ</button>
-                <button type="button" class="btn quiet sm" (click)="confirm.set(null)">ยกเลิก</button>
+                <button type="button" hlmBtn variant="destructive" size="sm" (click)="remove(s)">ลบ</button>
+                <button type="button" hlmBtn variant="ghost" size="sm" (click)="confirm.set(null)">
+                  ยกเลิก
+                </button>
               </div>
               } @else {
-              <button type="button" class="btn sm" (click)="edit(s)">
+              <button type="button" hlmBtn size="sm" (click)="edit(s)">
                 <ng-icon name="lucidePencil" />แก้ไข
               </button>
               <button
                 type="button"
-                class="btn sm"
+                hlmBtn
+                size="sm"
                 [disabled]="!loggedIn()"
                 [title]="loggedIn() ? '' : 'ต้องเชื่อมต่อบัญชี LINE ก่อน'"
                 (click)="ask('send', s.id)"
@@ -335,7 +351,9 @@
               </button>
               <button
                 type="button"
-                class="btn quiet sm icon-only danger-text"
+                hlmBtn
+                variant="ghost-destructive"
+                size="icon-sm"
                 (click)="ask('remove', s.id)"
                 [attr.aria-label]="'ลบรอบการส่ง ' + s.name"
                 title="ลบ"
@@ -373,7 +391,7 @@
       </div>
       <button
         type="button"
-        class="btn"
+        hlmBtn
         [class.spinning]="refreshing()"
         [attr.aria-busy]="refreshing()"
         (click)="refresh()"
@@ -419,17 +437,24 @@
                 <span
                   >{{ d.status === 'unknown' ? 'อาจเป็นการส่งซ้ำ โปรดตรวจสอบในกลุ่มก่อน' : 'ส่งข้อความนี้อีกครั้ง' }}</span
                 >
-                <button type="button" class="btn primary sm" (click)="resend(d)">ยืนยันการส่ง</button>
-                <button type="button" class="btn quiet sm" (click)="confirm.set(null)">ยกเลิก</button>
+                <button type="button" hlmBtn variant="default" size="sm" (click)="resend(d)">
+                  ยืนยันการส่ง
+                </button>
+                <button type="button" hlmBtn variant="ghost" size="sm" (click)="confirm.set(null)">
+                  ยกเลิก
+                </button>
               </div>
               } @else { @if (d.status === 'failed' || d.status === 'unknown') {
-              <button type="button" class="btn sm" [disabled]="!loggedIn()" (click)="ask('resend', d.id)">
+              <button type="button" hlmBtn size="sm" [disabled]="!loggedIn()" (click)="ask('resend', d.id)">
                 <ng-icon name="lucideSend" />ส่งอีกครั้ง
               </button>
               }
               <button
                 type="button"
-                class="btn quiet sm disclosure"
+                hlmBtn
+                variant="ghost"
+                size="sm"
+                class="disclosure"
                 [attr.aria-expanded]="opened() === d.id"
                 (click)="toggleOpen(d.id)"
               >
@@ -498,10 +523,12 @@
               <span class="status" [attr.data-session]="e.kind">{{ sessionEventLabel[e.kind] }}</span>
             </td>
             <td data-label="สาเหตุ">
-              {{ e.reason ?? '—' }}@if (e.detail && e.kind === 'lost') {
-              <span class="note mono">{{ e.detail }}</span> }
+              @if (e.reason) { {{ e.reason }} } @else { <span class="none">—</span> }@if (e.detail && e.kind
+              === 'lost') { <span class="note mono">{{ e.detail }}</span> }
             </td>
-            <td data-label="ระยะเวลาที่เชื่อมต่อ">{{ e.duration ?? '—' }}</td>
+            <td data-label="ระยะเวลาที่เชื่อมต่อ">
+              @if (e.duration) { {{ e.duration }} } @else { <span class="none">—</span> }
+            </td>
           </tr>
           }
         </tbody>

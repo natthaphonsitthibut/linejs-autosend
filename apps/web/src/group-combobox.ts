@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
+import { HlmButton } from '@spartan-ng/helm/button';
 import type { Group } from './api';
 import { icons } from './icons';
 
@@ -19,7 +20,7 @@ import { icons } from './icons';
 @Component({
   selector: 'app-group-combobox',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIcon],
+  imports: [NgIcon, HlmButton],
   viewProviders: [icons],
   host: { class: 'combobox', '(document:pointerdown)': 'outside($event)' },
   template: `
@@ -56,7 +57,7 @@ import { icons } from './icons';
               : 'พบ ' + shown().length + ' กลุ่ม'
           }}</span>
           @if (unpicked().length) {
-            <button type="button" class="link" (click)="addMany.emit(unpicked())">
+            <button type="button" hlmBtn variant="link" size="inline" (click)="addMany.emit(unpicked())">
               เลือกทั้งหมดที่แสดง ({{ unpicked().length }})
             </button>
           }
