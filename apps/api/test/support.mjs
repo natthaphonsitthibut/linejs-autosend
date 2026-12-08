@@ -9,6 +9,9 @@ import { EventsModule } from '../dist/modules/events/events.module.js';
 import { FakeLineGateway } from '../dist/modules/line/gateway/fake-line.gateway.js';
 import { LineModule } from '../dist/modules/line/line.module.js';
 import { LineGateway } from '../dist/modules/line/port/line-gateway.port.js';
+import { SessionLog } from '../dist/modules/line/port/session-log.port.js';
+import { SessionMonitor } from '../dist/modules/line/service/session-monitor.service.js';
+import { InMemorySessionLog } from '../dist/modules/line/repository/in-memory-session-log.repository.js';
 import { SendLineMessageService } from '../dist/modules/line/service/send-line-message.service.js';
 import { VerifyLineSessionService } from '../dist/modules/line/service/verify-line-session.service.js';
 import { LineModuleGateway } from '../dist/modules/schedule/gateway/line-module.gateway.js';
@@ -19,6 +22,7 @@ import { InMemoryScheduleRepository } from '../dist/modules/schedule/repository/
 import { ScheduleModule } from '../dist/modules/schedule/schedule.module.js';
 import { DispatchService } from '../dist/modules/schedule/service/dispatch-deliveries.service.js';
 import { AppConfig } from '../dist/shared/config/app-config.js';
+import { SystemClock } from '../dist/shared/clock/clock.js';
 import { ConfigModule } from '../dist/shared/config/config.module.js';
 import { ChangeFeed } from '../dist/shared/events/change-feed.js';
 
@@ -35,8 +39,9 @@ export function setup({
   const line = new FakeLineGateway({ sendDelayMs: 0 });
   line.connect();
   const events = new ChangeFeed();
+  const session = new SessionMonitor(line, new InMemorySessionLog(), new SystemClock(), events);
   const messenger = new LineModuleGateway(
-    new VerifyLineSessionService(line),
+    new VerifyLineSessionService(session),
     new SendLineMessageService(line),
   );
   const dispatch = new DispatchService(messenger, journal, events);
@@ -108,7 +113,9 @@ export async function startApi(databaseUrl) {
         .overrideProvider(ScheduleRepository)
         .useValue(new InMemoryScheduleRepository())
         .overrideProvider(DeliveryJournal)
-        .useValue(new InMemoryDeliveryJournal());
+        .useValue(new InMemoryDeliveryJournal())
+        .overrideProvider(SessionLog)
+        .useValue(new InMemorySessionLog());
   builder = builder
     .overrideProvider(AppConfig)
     .useValue(config(databaseUrl))
@@ -135,10 +142,14 @@ export async function startApi(databaseUrl) {
     del: send('DELETE'),
     /** Empties the database and disconnects the fake account (PostgreSQL mode, between tests). */
     async reset() {
-      await app.get(DataSource).query('TRUNCATE deliveries, schedule_targets, schedules RESTART IDENTITY');
+      // Log out first (that may record "disconnected"), then empty every table.
       await api.post('/api/line/logout');
       line.cancelLogin();
       line.cancelLogin();
+      line.verifyError = null;
+      await app
+        .get(DataSource)
+        .query('TRUNCATE deliveries, schedule_targets, schedules, session_events RESTART IDENTITY');
     },
     async connect() {
       await api.post('/api/line/login');

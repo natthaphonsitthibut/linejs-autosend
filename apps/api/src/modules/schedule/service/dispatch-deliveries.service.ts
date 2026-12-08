@@ -56,15 +56,13 @@ export class DispatchService {
   private async send(claimed: Claim[]) {
     try {
       await this.line.verify();
-    } catch {
-      for (const c of claimed)
-        await this.journal.finish(
-          c.runKey,
-          c.groupId,
-          'failed',
-          null,
-          'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหมดอายุ',
-        );
+    } catch (error) {
+      // Nothing was sent: say whether the owner must reconnect, or LINE was only unreachable for now.
+      const note =
+        error instanceof MessageNotSent && error.reason === 'network'
+          ? 'ติดต่อ LINE ไม่ได้ชั่วคราว ระบบยังไม่ได้ส่งข้อความ'
+          : 'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหลุด';
+      for (const c of claimed) await this.journal.finish(c.runKey, c.groupId, 'failed', null, note);
       this.events.emit('deliveries');
       this.events.emit('account');
       return;

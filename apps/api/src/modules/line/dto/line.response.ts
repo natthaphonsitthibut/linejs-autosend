@@ -15,8 +15,10 @@ export const loginStateResponse = z.discriminatedUnion('step', [
   z.strictObject({ step: z.literal('failed'), reason: z.string() }),
 ]);
 export const sessionStateResponse = z.strictObject({
-  state: z.enum(['ok', 'expired', 'unchecked']),
+  state: z.enum(['ok', 'expired', 'unreachable', 'unchecked']),
   checkedAt: z.iso.datetime().nullable(),
+  since: z.iso.datetime().nullable(),
+  reason: z.string().nullable(),
 });
 /** Name and picture only: the profile's phone and e-mail never leave the gateway. */
 export const accountStatusResponse = z.strictObject({
@@ -26,9 +28,23 @@ export const accountStatusResponse = z.strictObject({
   login: loginStateResponse,
   session: sessionStateResponse,
 });
+/** The connection history, newest first: no token, only a cleaned detail. */
+export const sessionEventsResponse = z.array(
+  z.strictObject({
+    id: z.int(),
+    kind: z.enum(['connected', 'lost', 'disconnected']),
+    reasonKind: z.enum(['logged-out', 'revoked', 'unknown']).nullable(),
+    reason: z.string().nullable(),
+    detail: z.string().max(300).nullable(),
+    at: z.iso.datetime(),
+    durationMs: z.int().min(0).nullable(),
+    duration: z.string().nullable(),
+  }),
+);
 export const groupsResponse = z.array(z.strictObject({ id: z.string(), name: z.string() }));
 
 export type LoginStateResponse = z.output<typeof loginStateResponse>;
 export type SessionStateResponse = z.output<typeof sessionStateResponse>;
 export type AccountStatusResponse = z.output<typeof accountStatusResponse>;
+export type SessionEventResponse = z.output<typeof sessionEventsResponse>[number];
 export type GroupResponse = z.output<typeof groupsResponse>[number];

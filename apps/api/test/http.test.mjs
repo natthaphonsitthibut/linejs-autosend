@@ -7,8 +7,10 @@ import {
   accountStatusResponse,
   groupsResponse,
   loginStateResponse,
+  sessionEventsResponse,
   sessionStateResponse,
 } from '../dist/modules/line/dto/line.response.js';
+import { SessionError } from '../dist/modules/line/model/line.errors.js';
 import { deliveriesResponse } from '../dist/modules/schedule/dto/delivery.response.js';
 import {
   previewResponse,
@@ -70,6 +72,53 @@ function contract() {
       (await (await api.get('/api/deliveries')).json()).every((d) => d.status === 'sent'),
     );
     await ok(await api.get('/api/deliveries'), 200, deliveriesResponse);
+    await ok(await api.get('/api/line/sessions'), 200, sessionEventsResponse);
+  });
+
+  test('LINE session history: connected, a drop with its reason and duration, a blip, the owner ending it', async () => {
+    const sessions = async () => (await api.get('/api/line/sessions')).json();
+    assert.deepEqual(await sessions(), []);
+    await api.connect();
+    await until(async () => (await sessions()).length === 1);
+    const [connected] = await sessions();
+    assert.equal(connected.kind, 'connected');
+    let status = await (await api.get('/api/line/status')).json();
+    assert.deepEqual(
+      [status.session.state, status.session.since, status.session.reason],
+      ['ok', connected.at, null],
+    );
+
+    api.line.verifyError = new SessionError('logged-out', 'NOT_AUTHORIZED_DEVICE');
+    const checked = await (await api.post('/api/line/check')).json();
+    assert.equal(checked.state, 'expired');
+    assert.equal(checked.reason, 'ถูกออกจากระบบจากแอป LINE');
+    const [lost] = await sessions();
+    assert.deepEqual(
+      [lost.kind, lost.reason, lost.detail, lost.duration, checked.since],
+      ['lost', 'ถูกออกจากระบบจากแอป LINE', 'NOT_AUTHORIZED_DEVICE', 'น้อยกว่า 1 นาที', lost.at],
+    );
+    assert.equal(lost.durationMs, Date.parse(lost.at) - Date.parse(connected.at));
+    await api.post('/api/line/check'); // still lost: no second row
+    assert.equal((await sessions()).length, 2);
+
+    api.line.verifyError = new SessionError('network', 'ETIMEDOUT');
+    assert.equal((await (await api.post('/api/line/check')).json()).state, 'unreachable');
+    assert.equal((await sessions()).length, 2);
+
+    api.line.verifyError = null;
+    await api.post('/api/line/check');
+    assert.deepEqual(
+      (await sessions()).map((e) => e.kind),
+      ['connected', 'lost', 'connected'],
+    );
+    status = await (await api.get('/api/line/status')).json();
+    assert.equal(status.session.state, 'ok');
+
+    await api.post('/api/line/logout');
+    const [ended] = await sessions();
+    assert.deepEqual([ended.kind, ended.reason, ended.duration], ['disconnected', null, 'น้อยกว่า 1 นาที']);
+    await api.post('/api/line/logout'); // not connected any more: nothing to record
+    assert.equal((await sessions()).length, 4);
   });
 
   test('a test send without a round name is recorded as a test send', async () => {
@@ -142,7 +191,7 @@ function contract() {
   test('LINE account: connect through QR and PIN, list groups, check, disconnect', async () => {
     let status = await (await api.get('/api/line/status')).json();
     assert.equal(status.loggedIn, false);
-    assert.deepEqual(status.session, { state: 'unchecked', checkedAt: null });
+    assert.deepEqual(status.session, { state: 'unchecked', checkedAt: null, since: null, reason: null });
     assert.deepEqual(await failure(await api.get('/api/line/groups')), {
       status: 503,
       code: 'LINE_UNAVAILABLE',
@@ -220,7 +269,7 @@ function contract() {
     await api.post(`/api/schedules/${s.id}/send`); // not connected: fails before sending
     await until(async () => (await (await api.get('/api/deliveries')).json())[0]?.status === 'failed');
     const [failed] = await (await api.get('/api/deliveries')).json();
-    assert.equal(failed.note, 'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหมดอายุ');
+    assert.equal(failed.note, 'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหลุด');
     await api.connect();
     const again = await api.post(`/api/deliveries/${failed.id}/resend`);
     assert.deepEqual([again.status, await again.json()], [202, { groups: 1 }]);

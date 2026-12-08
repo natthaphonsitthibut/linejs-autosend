@@ -5,6 +5,8 @@ import { after, before, beforeEach, test } from 'node:test';
 import { DataSource } from 'typeorm';
 import { TypeOrmDeliveryJournal } from '../dist/modules/schedule/repository/typeorm-delivery-journal.repository.js';
 import { TypeOrmScheduleRepository } from '../dist/modules/schedule/repository/typeorm-schedule.repository.js';
+import { InMemorySessionLog } from '../dist/modules/line/repository/in-memory-session-log.repository.js';
+import { TypeOrmSessionLog } from '../dist/modules/line/repository/typeorm-session-log.repository.js';
 import { databaseOptions } from '../dist/shared/database/options.js';
 import { BeforeSendError, group, input, run, setup } from './support.mjs';
 
@@ -15,11 +17,13 @@ before(async () => {
   if (!url) return;
   db = new DataSource({ ...databaseOptions(url), migrationsRun: false });
   await db.initialize();
-  await db.query('DROP TABLE IF EXISTS deliveries, schedule_targets, schedules, migrations CASCADE');
+  await db.query(
+    'DROP TABLE IF EXISTS session_events, deliveries, schedule_targets, schedules, migrations CASCADE',
+  );
   await db.runMigrations();
 });
 beforeEach(async () => {
-  if (db) await db.query('TRUNCATE deliveries, schedule_targets, schedules RESTART IDENTITY');
+  if (db) await db.query('TRUNCATE deliveries, schedule_targets, schedules, session_events RESTART IDENTITY');
 });
 after(async () => {
   if (db) await db.destroy();
@@ -106,4 +110,52 @@ test('claim → send → finish, retry after failure, unknown not reclaimed, res
   const latest = (await w.journal.recent(1))[0];
   assert.equal(latest.status, 'unknown');
   assert.deepEqual(await w.journal.get(latest.id), latest);
+});
+
+// One contract for the session log, run against the in-memory fake and PostgreSQL, so the fake cannot lie.
+const logs = [
+  ['in-memory', () => new InMemorySessionLog(), {}],
+  ['PostgreSQL', () => new TypeOrmSessionLog(db), opts],
+];
+for (const [name, make, options] of logs) {
+  test(`session log (${name}): appends, reads the latest and the newest first`, options, async () => {
+    const log = make();
+    assert.equal(await log.latest(), null);
+    assert.deepEqual(await log.recent(5), []);
+    const a = await log.append({
+      kind: 'connected',
+      reasonKind: null,
+      detail: null,
+      at: '2026-12-08T02:00:00.000Z',
+    });
+    const b = await log.append({
+      kind: 'lost',
+      reasonKind: 'logged-out',
+      detail: 'NOT_AUTHORIZED_DEVICE',
+      at: '2026-12-08T05:10:00.000Z',
+    });
+    assert.deepEqual(a, {
+      id: a.id,
+      kind: 'connected',
+      reasonKind: null,
+      detail: null,
+      at: '2026-12-08T02:00:00.000Z',
+    });
+    assert.ok(b.id > a.id);
+    assert.deepEqual(await log.latest(), b);
+    assert.deepEqual(await log.recent(5), [b, a]);
+    assert.deepEqual(await log.recent(1), [b]);
+  });
+}
+
+test('the database rejects session events the app would never write', opts, async () => {
+  const bad = [
+    `INSERT INTO session_events (kind) VALUES ('dropped')`,
+    `INSERT INTO session_events (kind, reason_kind) VALUES ('connected', 'revoked')`,
+    `INSERT INTO session_events (kind) VALUES ('lost')`,
+    `INSERT INTO session_events (kind, reason_kind) VALUES ('lost', 'network')`,
+    `INSERT INTO session_events (kind, reason_kind, detail) VALUES ('lost', 'unknown', repeat('x', 301))`,
+  ];
+  for (const sql of bad) await assert.rejects(db.query(sql), sql);
+  await db.query(`INSERT INTO session_events (kind) VALUES ('connected')`);
 });
