@@ -1,29 +1,57 @@
+import { z } from 'zod';
+import { ZodValidationPipe } from '#shared/http/zod-validation.pipe.js';
 import { InvalidMessage } from '#modules/schedule/model/schedule.errors.js';
-import { isGroupId, limits, type Target } from '#modules/schedule/model/schedule.js';
+import { isGroupId, limits } from '#modules/schedule/model/schedule.js';
 
-/** One group and its message, from the editor (test send and preview). Throws InvalidMessage. */
-export function readMessageTarget(body: unknown): Target {
-  const b = record(body);
-  const message = typeof b.message === 'string' ? b.message : '';
-  if (!isGroupId(b.groupId)) throw new InvalidMessage('กรุณาเลือกกลุ่มปลายทาง');
-  if (!message.trim() || message.length > limits.message)
-    throw new InvalidMessage('กรุณาระบุข้อความ ความยาวไม่เกิน 5,000 ตัวอักษร');
+const malformed = 'ข้อมูลข้อความไม่ถูกต้อง';
+const messageReason = 'กรุณาระบุข้อความ ความยาวไม่เกิน 5,000 ตัวอักษร';
+const timeReason = 'กรุณาระบุเวลาส่งให้ถูกต้อง';
+
+const shape = {
+  groupId: z.custom<string>(isGroupId, { error: 'กรุณาเลือกกลุ่มปลายทาง' }),
+  groupName: z.string({ error: malformed }).optional(),
+  message: z
+    .string({ error: messageReason })
+    .refine((m) => m.trim().length > 0, messageReason)
+    .max(limits.message, messageReason),
+  /** The round name typed in the editor; blank = none. */
+  scheduleName: z.string({ error: malformed }).optional(),
+};
+interface MessageBody {
+  groupId: string;
+  groupName?: string | undefined;
+  message: string;
+  scheduleName?: string | undefined;
+}
+/** Group name capped; a blank round name means none. */
+const normalise = (b: MessageBody) => {
+  const scheduleName = b.scheduleName?.trim().slice(0, limits.name) ?? '';
   return {
     groupId: b.groupId,
-    groupName: typeof b.groupName === 'string' ? b.groupName.slice(0, 200) : '',
-    message,
+    groupName: (b.groupName ?? '').slice(0, 200),
+    message: b.message,
+    scheduleName: scheduleName === '' ? null : scheduleName,
   };
-}
-/** The round name the editor shows next to a test send or preview, if any. */
-export function readScheduleName(body: unknown): string | null {
-  const name = record(body).scheduleName;
-  return typeof name === 'string' && name.trim() ? name.trim().slice(0, limits.name) : null;
-}
-/** The round time typed in the editor (HH:MM), if any. */
-export function readTime(body: unknown): string | null {
-  const time = record(body).time;
-  return typeof time === 'string' && /^\d\d:\d\d$/.test(time) ? time : null;
-}
-function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-}
+};
+
+/** One group and its message from the editor, sent right now. */
+export const testSendRequest = z.strictObject(shape, { error: malformed }).transform(normalise);
+export type TestSendRequest = z.output<typeof testSendRequest>;
+
+/** One group and its message, filled in as it would be sent at `time` (the round's time; default now). */
+export const previewRequest = z
+  .strictObject(
+    {
+      ...shape,
+      time: z
+        .string({ error: timeReason })
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/, timeReason)
+        .optional(),
+    },
+    { error: malformed },
+  )
+  .transform((b) => ({ ...normalise(b), time: b.time ?? null }));
+export type PreviewRequest = z.output<typeof previewRequest>;
+
+export const testSendRequestPipe = new ZodValidationPipe(testSendRequest, (m) => new InvalidMessage(m));
+export const previewRequestPipe = new ZodValidationPipe(previewRequest, (m) => new InvalidMessage(m));

@@ -1,5 +1,3 @@
-import { InvalidSchedule } from './schedule.errors.js';
-
 export interface Target {
   groupId: string;
   groupName: string;
@@ -15,6 +13,7 @@ export interface ScheduleInput {
 export type Schedule = ScheduleInput & { id: number; updatedAt: string };
 export type ScheduleView = Schedule & { nextRun: string | null };
 
+/** Bounds the request DTOs enforce (and the database CHECKs back up). */
 export const limits = { name: 80, message: 5000, targets: 50 } as const;
 /** Minutes after the set time in which a missed round (server asleep or restarting) still goes out. */
 export const graceMinutes = 15;
@@ -22,47 +21,6 @@ export const graceMinutes = 15;
 const groupId = /^c[0-9a-f]{32}$/;
 export function isGroupId(value: unknown): value is string {
   return typeof value === 'string' && groupId.test(value);
-}
-
-/** Checks and normalises what the console sends; throws InvalidSchedule with a Thai reason. */
-export function readSchedule(value: unknown): ScheduleInput {
-  const input = record(value);
-  const name = typeof input.name === 'string' ? input.name.trim() : '';
-  if (!name || name.length > limits.name)
-    throw new InvalidSchedule(`กรุณาระบุชื่อรอบการส่ง ความยาวไม่เกิน ${limits.name} ตัวอักษร`);
-  const time = typeof input.time === 'string' ? input.time : '';
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new InvalidSchedule('กรุณาระบุเวลาส่งให้ถูกต้อง');
-  const days = Array.isArray(input.days) ? [...new Set(input.days)].sort() : [];
-  if (!days.length || !days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6))
-    throw new InvalidSchedule('กรุณาเลือกวันที่ส่งอย่างน้อย 1 วัน');
-  if (typeof input.enabled !== 'boolean') throw new InvalidSchedule('กรุณาระบุสถานะการใช้งาน');
-  const targets = Array.isArray(input.targets) ? input.targets.map(readTarget) : [];
-  if (!targets.length || targets.length > limits.targets)
-    throw new InvalidSchedule(`กรุณาเลือกกลุ่มปลายทาง 1–${limits.targets} กลุ่ม`);
-  if (new Set(targets.map((t) => t.groupId)).size !== targets.length)
-    throw new InvalidSchedule('ไม่สามารถเลือกกลุ่มเดียวกันซ้ำในรอบการส่งเดียวกัน');
-  return { name, time, days: days as number[], enabled: input.enabled, targets };
-}
-function readTarget(value: unknown): Target {
-  const t = record(value);
-  if (!isGroupId(t.groupId)) throw new InvalidSchedule('รหัสกลุ่ม LINE ไม่ถูกต้อง');
-  const groupName = typeof t.groupName === 'string' ? t.groupName.trim().slice(0, 200) : '';
-  const message = typeof t.message === 'string' ? t.message.replace(/\r\n/g, '\n') : '';
-  if (!message.trim() || message.length > limits.message) {
-    throw new InvalidSchedule(
-      'กรุณาระบุข้อความสำหรับกลุ่ม ' +
-        (groupName || t.groupId) +
-        ' ความยาวไม่เกิน ' +
-        limits.message.toLocaleString('en-US') +
-        ' ตัวอักษร',
-    );
-  }
-  return { groupId: t.groupId, groupName, message };
-}
-function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
 }
 
 const thaiDate = new Intl.DateTimeFormat('th-TH', {

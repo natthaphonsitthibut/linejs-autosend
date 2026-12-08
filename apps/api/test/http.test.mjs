@@ -3,6 +3,20 @@
 // (a throwaway database).
 import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
+import {
+  accountStatusResponse,
+  groupsResponse,
+  loginStateResponse,
+  sessionStateResponse,
+} from '../dist/modules/line/dto/line.response.js';
+import { deliveriesResponse } from '../dist/modules/schedule/dto/delivery.response.js';
+import {
+  previewResponse,
+  scheduleResponse,
+  schedulesResponse,
+  sendResultResponse,
+  settingsResponse,
+} from '../dist/modules/schedule/dto/schedule.response.js';
 import { group, input, startApi, until } from './support.mjs';
 
 /** Every error has one envelope: { error: { code, message } } with a stable code and a Thai message. */
@@ -31,6 +45,48 @@ describe('HTTP on PostgreSQL', { skip: url ? false : 'set TEST_DATABASE_URL to r
 });
 
 function contract() {
+  test('every success matches its strict response schema (nothing extra leaves the API)', async () => {
+    const ok = async (res, status, schema) => {
+      assert.equal(res.status, status);
+      return schema.parse(await res.json());
+    };
+    await ok(await api.get('/api/settings'), 200, settingsResponse);
+    await ok(await api.get('/api/line/status'), 200, accountStatusResponse);
+    await ok(await api.post('/api/line/login'), 200, loginStateResponse);
+    await until(async () => {
+      const state = await ok(await api.get('/api/line/login'), 200, loginStateResponse);
+      return state.step === 'done';
+    });
+    await ok(await api.get('/api/line/status'), 200, accountStatusResponse);
+    await ok(await api.get('/api/line/groups'), 200, groupsResponse);
+    await ok(await api.post('/api/line/check'), 200, sessionStateResponse);
+    const s = await ok(await api.post('/api/schedules', input()), 201, scheduleResponse);
+    await ok(await api.put(`/api/schedules/${s.id}`, input()), 200, scheduleResponse);
+    await ok(await api.get('/api/schedules'), 200, schedulesResponse);
+    await ok(await api.post(`/api/schedules/${s.id}/send`), 202, sendResultResponse);
+    await ok(await api.post('/api/test-send', { groupId: group(1), message: 'hi' }), 202, sendResultResponse);
+    await ok(await api.post('/api/preview', { groupId: group(1), message: 'hi' }), 200, previewResponse);
+    await until(async () =>
+      (await (await api.get('/api/deliveries')).json()).every((d) => d.status === 'sent'),
+    );
+    await ok(await api.get('/api/deliveries'), 200, deliveriesResponse);
+  });
+
+  test('a test send without a round name is recorded as a test send', async () => {
+    await api.connect();
+    await api.post('/api/test-send', { groupId: group(1), message: 'hi', scheduleName: '  ' });
+    await until(async () => (await (await api.get('/api/deliveries')).json())[0]?.status === 'sent');
+    assert.equal((await (await api.get('/api/deliveries')).json())[0].scheduleName, 'การส่งทดสอบ');
+  });
+
+  test('history limit outside 1–500 is a bad request', async () => {
+    assert.deepEqual(await failure(await api.get('/api/deliveries?limit=0')), {
+      status: 400,
+      code: 'BAD_REQUEST',
+      message: 'คำขอไม่ถูกต้อง',
+    });
+  });
+
   test('settings list the placeholders and the starting message', async () => {
     const res = await api.get('/api/settings');
     assert.equal(res.status, 200);

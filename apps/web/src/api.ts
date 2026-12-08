@@ -1,23 +1,28 @@
-import type { Group, LoginState } from '../../api/src/modules/line/model/account';
-import type { Delivery } from '../../api/src/modules/schedule/model/delivery';
-import type { ScheduleInput, ScheduleView, Target } from '../../api/src/modules/schedule/model/schedule';
+import type {
+  AccountStatusResponse as AccountStatus,
+  GroupResponse as Group,
+  LoginStateResponse as LoginState,
+  SessionStateResponse as SessionState,
+} from '../../api/src/modules/line/dto/line.response';
+import type { DeliveryResponse as Delivery } from '../../api/src/modules/schedule/dto/delivery.response';
+import type {
+  ScheduleResponse as ScheduleView,
+  SettingsResponse as Settings,
+} from '../../api/src/modules/schedule/dto/schedule.response';
+import type { ScheduleInput, Target } from '../../api/src/modules/schedule/model/schedule';
 
-export type { Delivery, Group, LoginState, ScheduleInput, ScheduleView, Target };
-export interface SessionState {
-  state: 'ok' | 'expired' | 'unchecked';
-  checkedAt: string | null;
-}
-export interface AccountStatus {
-  loggedIn: boolean;
-  displayName: string | null;
-  pictureUrl: string | null;
-  login: LoginState;
-  session: SessionState;
-}
-export interface Settings {
-  placeholders: string[];
-  defaultMessage: string;
-}
+// The API's response schemas (zod, checked by its HTTP tests) are the console's types.
+export type {
+  AccountStatus,
+  Delivery,
+  Group,
+  LoginState,
+  ScheduleInput,
+  ScheduleView,
+  SessionState,
+  Settings,
+  Target,
+};
 
 export class ApiError extends Error {}
 
@@ -42,6 +47,8 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
+const target = ({ groupId, groupName, message }: Target): Target => ({ groupId, groupName, message });
+
 export const api = {
   settings: () => call<Settings>('GET', '/api/settings'),
   account: () => call<AccountStatus>('GET', '/api/line/status'),
@@ -56,10 +63,11 @@ export const api = {
   update: (id: number, s: ScheduleInput) => call<ScheduleView>('PUT', `/api/schedules/${id}`, s),
   remove: (id: number) => call<undefined>('DELETE', `/api/schedules/${id}`),
   sendNow: (id: number) => call<{ groups: number }>('POST', `/api/schedules/${id}/send`),
+  // Only the target's own fields: the editor's draft carries UI state the API's allow-list rejects.
   testSend: (t: Target, scheduleName: string) =>
-    call<{ groups: number }>('POST', '/api/test-send', { ...t, scheduleName }),
+    call<{ groups: number }>('POST', '/api/test-send', { ...target(t), scheduleName }),
   preview: (t: Target, scheduleName: string, time: string) =>
-    call<{ text: string }>('POST', '/api/preview', { ...t, scheduleName, time }),
+    call<{ text: string }>('POST', '/api/preview', { ...target(t), scheduleName, time }),
   history: () => call<Delivery[]>('GET', '/api/deliveries'),
   resend: (id: number) => call<{ groups: number }>('POST', `/api/deliveries/${id}/resend`),
 };

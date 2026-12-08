@@ -1,39 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { InvalidSchedule } from '../dist/modules/schedule/model/schedule.errors.js';
 import * as m from '../dist/modules/schedule/model/schedule.js';
-import { group, input } from './support.mjs';
+import { input } from './support.mjs';
 
 const saved = (over = {}) => ({ id: 1, updatedAt: '2026-12-01T00:00:00Z', ...input(), ...over });
-
-test('a valid round is accepted and normalised', () => {
-  const r = m.readSchedule({ ...input(), name: '  รอบเช้า  ', days: [5, 1, 1] });
-  assert.equal(r.name, 'รอบเช้า');
-  assert.deepEqual(r.days, [1, 5]);
-});
-
-test('invalid rounds are rejected with a reason', () => {
-  const bad = [
-    { name: '' },
-    { name: 'x'.repeat(81) },
-    { time: '8:00' },
-    { time: '24:00' },
-    { time: '07:60' },
-    { days: [] },
-    { days: [7] },
-    { days: [1.5] },
-    { enabled: 'yes' },
-    { targets: [] },
-    { targets: [{ groupId: 'u' + '0'.repeat(32), groupName: 'x', message: 'hi' }] },
-    { targets: [{ groupId: group(1), groupName: 'x', message: '   ' }] },
-    { targets: [{ groupId: group(1), groupName: 'x', message: 'x'.repeat(5001) }] },
-    { targets: [1, 1].map((n) => ({ groupId: group(n), groupName: 'x', message: 'hi' })) },
-    { targets: Array.from({ length: 51 }, (_, n) => ({ groupId: group(n), groupName: 'x', message: 'hi' })) },
-  ];
-  for (const over of bad)
-    assert.throws(() => m.readSchedule(input(over)), InvalidSchedule, JSON.stringify(over).slice(0, 60));
-  assert.doesNotThrow(() => m.readSchedule(input({ time: '23:59', days: [0, 6] })));
-});
 
 test('placeholders are filled; others stay as typed', () => {
   const text = m.render('{เลขที่}|{กลุ่ม}|{รอบ}|{เวลา}|{วัน}|{วันที่}|{อื่น}', {

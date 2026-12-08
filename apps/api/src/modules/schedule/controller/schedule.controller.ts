@@ -1,4 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import {
+  type PreviewRequest,
+  previewRequestPipe,
+  type TestSendRequest,
+  testSendRequestPipe,
+} from '#modules/schedule/dto/message.request.js';
+import { type ScheduleRequest, scheduleRequestPipe } from '#modules/schedule/dto/schedule.request.js';
 import { CreateScheduleService } from '#modules/schedule/service/create-schedule.service.js';
 import { DeleteScheduleService } from '#modules/schedule/service/delete-schedule.service.js';
 import { GetSettingsService } from '#modules/schedule/service/get-settings.service.js';
@@ -26,10 +33,13 @@ export class ScheduleController {
   @Get('schedules') list() {
     return this.listSchedules.execute();
   }
-  @Post('schedules') create(@Body() body: unknown) {
+  @Post('schedules') create(@Body(scheduleRequestPipe) body: ScheduleRequest) {
     return this.createSchedule.execute(body);
   }
-  @Put('schedules/:id') update(@Param('id', ParseIntPipe) id: number, @Body() body: unknown) {
+  @Put('schedules/:id') update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(scheduleRequestPipe) body: ScheduleRequest,
+  ) {
     return this.updateSchedule.execute(id, body);
   }
   @HttpCode(204) @Delete('schedules/:id') async remove(@Param('id', ParseIntPipe) id: number) {
@@ -38,10 +48,10 @@ export class ScheduleController {
   @HttpCode(202) @Post('schedules/:id/send') sendNow(@Param('id', ParseIntPipe) id: number) {
     return this.sendScheduleNow.execute(id);
   }
-  @HttpCode(202) @Post('test-send') test(@Body() body: unknown) {
+  @HttpCode(202) @Post('test-send') test(@Body(testSendRequestPipe) body: TestSendRequest) {
     return this.testSend.execute(body);
   }
-  @HttpCode(200) @Post('preview') preview(@Body() body: unknown) {
+  @HttpCode(200) @Post('preview') preview(@Body(previewRequestPipe) body: PreviewRequest) {
     return this.previewMessage.execute(body);
   }
 }
