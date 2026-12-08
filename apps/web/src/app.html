@@ -40,7 +40,8 @@
             >
               <span class="swap">
                 <span [class.on]="a.session.state === 'ok'">การเชื่อมต่อปกติ</span>
-                <span [class.on]="a.session.state === 'expired'">การเชื่อมต่อหมดอายุ</span>
+                <span [class.on]="a.session.state === 'expired'">การเชื่อมต่อหลุด</span>
+                <span [class.on]="a.session.state === 'unreachable'">ตรวจสอบไม่ได้ชั่วคราว</span>
                 <span [class.on]="a.session.state === 'unchecked'">ยังไม่ได้ตรวจสอบ</span>
               </span>
             </button>
@@ -107,7 +108,8 @@
   <section class="callout warn session-alert" role="alert">
     <p>
       <ng-icon name="lucideCircleAlert" /><span
-        ><strong>การเชื่อมต่อบัญชี LINE หมดอายุ</strong> รอบการส่งจะไม่สามารถส่งได้จนกว่าจะเชื่อมต่อใหม่</span
+        ><strong>การเชื่อมต่อบัญชี LINE หลุด</strong> @if (dropNote(); as note) { <span>{{ note }}</span> }
+        <span class="muted">รอบการส่งจะไม่สามารถส่งได้จนกว่าจะเชื่อมต่อใหม่</span></span
       >
     </p>
     <button type="button" class="btn line sm" (click)="startLogin()">
@@ -469,6 +471,43 @@
     <div class="skeleton-rows" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <p class="sr-only" role="status">กำลังโหลดประวัติการส่ง</p>
     }
+
+    <div class="section-head sub">
+      <h2 id="sessions-title">ประวัติการเชื่อมต่อบัญชี LINE</h2>
+    </div>
+    @if (sessions(); as events) { @if (!events.length) {
+    <p class="muted empty-line">ยังไม่มีประวัติการเชื่อมต่อ</p>
+    } @else {
+    <div class="table-wrap">
+      <table class="history sessions" aria-labelledby="sessions-title">
+        <thead>
+          <tr>
+            <th scope="col">วันเวลา</th>
+            <th scope="col">เหตุการณ์</th>
+            <th scope="col">สาเหตุ</th>
+            <th scope="col">ระยะเวลาที่เชื่อมต่อ</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of events; track e.id) { @let at = formatStamp(e.at);
+          <tr>
+            <td class="stamp" data-label="วันเวลา">
+              <span>{{ at.date }}</span> <span class="mono">{{ at.time }}</span>
+            </td>
+            <td data-label="เหตุการณ์">
+              <span class="status" [attr.data-session]="e.kind">{{ sessionEventLabel[e.kind] }}</span>
+            </td>
+            <td data-label="สาเหตุ">
+              {{ e.reason ?? '—' }}@if (e.detail && e.kind === 'lost') {
+              <span class="note mono">{{ e.detail }}</span> }
+            </td>
+            <td data-label="ระยะเวลาที่เชื่อมต่อ">{{ e.duration ?? '—' }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    } }
   </section>
   }
 </main>

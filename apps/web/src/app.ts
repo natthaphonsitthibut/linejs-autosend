@@ -22,6 +22,9 @@ import {
   type Group,
   type LoginState,
   type ScheduleView,
+  type SessionEvent,
+  sessionEventLabel,
+  type SessionState,
   type Settings,
   statusLabel,
   week,
@@ -35,6 +38,14 @@ import { ToastHost, Toasts } from './toast';
 type Confirm = { kind: 'send' | 'remove' | 'resend' | 'logout'; id: number } | null;
 type View = 'rounds' | 'history';
 
+/** What a session check tells the owner. */
+const sessionToast: Record<SessionState['state'], [string, 'ok' | 'info' | 'error']> = {
+  ok: ['การเชื่อมต่อบัญชี LINE ใช้งานได้ตามปกติ', 'ok'],
+  expired: ['การเชื่อมต่อบัญชี LINE หลุด โปรดเชื่อมต่อใหม่', 'error'],
+  unreachable: ['ตรวจสอบการเชื่อมต่อไม่ได้ชั่วคราว ระบบจะลองอีกครั้งอัตโนมัติ', 'info'],
+  unchecked: ['ยังไม่ได้เชื่อมต่อบัญชี LINE', 'info'],
+};
+
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +56,7 @@ type View = 'rounds' | 'history';
 export class App implements OnInit, OnDestroy {
   private readonly toasts = inject(Toasts);
   readonly statusLabel = statusLabel;
+  readonly sessionEventLabel = sessionEventLabel;
   readonly daysLabel = daysLabel;
   readonly formatWhen = formatWhen;
   readonly formatStamp = formatStamp;
@@ -61,6 +73,8 @@ export class App implements OnInit, OnDestroy {
   readonly groupsError = signal('');
   readonly schedules = signal<ScheduleView[] | null>(null);
   readonly history = signal<Delivery[] | null>(null);
+  /** Connections, drops and disconnections of the LINE account, newest first. */
+  readonly sessions = signal<SessionEvent[] | null>(null);
   readonly editing = signal<ScheduleView | 'new' | null>(null);
   readonly confirm = signal<Confirm>(null);
   readonly opened = signal<number | null>(null);
@@ -73,6 +87,13 @@ export class App implements OnInit, OnDestroy {
   readonly loggedIn = computed(() => this.account()?.loggedIn === true);
   /** A saved session that LINE no longer accepts: rounds will fail until the owner reconnects. */
   readonly expired = computed(() => this.loggedIn() && this.account()?.session.state === 'expired');
+  /** "หลุดเมื่อ 12:10 น. · สาเหตุ: …" for the drop banner. */
+  readonly dropNote = computed(() => {
+    const session = this.account()?.session;
+    if (!session?.since) return '';
+    const when = `หลุดเมื่อ ${formatStamp(session.since).time.slice(0, 5)} น.`;
+    return session.reason ? `${when} · สาเหตุ: ${session.reason}` : when;
+  });
   /** Whether the live change feed is connected (falls back to a slow poll when it is not). */
   readonly live = signal(false);
   readonly checking = signal(false);
@@ -196,7 +217,7 @@ export class App implements OnInit, OnDestroy {
             : this.loadAccount(),
       ),
     );
-    if (!wasExpired && this.expired()) this.toasts.show('การเชื่อมต่อบัญชี LINE หมดอายุ โปรดเชื่อมต่อใหม่', 'error');
+    if (!wasExpired && this.expired()) this.toasts.show('การเชื่อมต่อบัญชี LINE หลุด โปรดเชื่อมต่อใหม่', 'error');
   }
   async checkSession() {
     if (this.checking()) return;
@@ -204,10 +225,8 @@ export class App implements OnInit, OnDestroy {
     try {
       const s = await api.checkSession();
       await this.loadAccount();
-      this.toasts.show(
-        s.state === 'ok' ? 'การเชื่อมต่อบัญชี LINE ใช้งานได้ตามปกติ' : 'การเชื่อมต่อบัญชี LINE หมดอายุ โปรดเชื่อมต่อใหม่',
-        s.state === 'ok' ? 'ok' : 'error',
-      );
+      const [message, tone] = sessionToast[s.state];
+      this.toasts.show(message, tone);
     } catch (e) {
       this.toasts.show(text(e), 'error');
     } finally {
@@ -252,8 +271,9 @@ export class App implements OnInit, OnDestroy {
   }
   async loadAccount(first = false) {
     try {
-      const a = await api.account();
+      const [a, sessions] = await Promise.all([api.account(), api.sessions()]);
       this.account.set(a);
+      this.sessions.set(sessions);
       // A failure left over from an earlier visit is not news: clear it instead of showing it again.
       if (first && a.login.step === 'failed') {
         await api.cancelLogin().catch(() => undefined);

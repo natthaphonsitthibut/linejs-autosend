@@ -603,6 +603,12 @@ ng-icon {
 .session-state[data-state='expired']::before {
   background: var(--bad);
 }
+.session-state[data-state='unreachable'] {
+  color: var(--warn);
+}
+.session-state[data-state='unreachable']::before {
+  background: var(--warn);
+}
 .session-state:hover:not(:disabled) {
   color: var(--ink);
   text-decoration: underline;
@@ -840,6 +846,26 @@ tr.fresh {
 }
 .status[data-status='sending'] {
   color: var(--accent);
+}
+.status[data-session='connected'] {
+  color: var(--ok);
+}
+.status[data-session='lost'] {
+  color: var(--bad);
+}
+.status[data-session='disconnected'] {
+  color: var(--ink-2);
+}
+/* Second heading inside a view (the LINE connection history under the delivery history). */
+.section-head.sub {
+  margin-top: 12px;
+  margin-bottom: 0;
+}
+.section-head.sub h2 {
+  font-size: 1.0625rem;
+}
+.empty-line {
+  font-size: 0.875rem;
 }
 .status[data-status='sending']::before {
   animation: pulse 1.2s ease-in-out infinite;
