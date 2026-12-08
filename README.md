@@ -77,7 +77,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above on every push and pull req
 
 ## Live updates
 
-The console listens to `GET /api/events` (server-sent events). The server announces only _what_ changed (`deliveries`, `schedules`, `account`), and the page then reloads that part. If the stream drops, the browser reconnects by itself and the page polls every 60 s until it does. The LINE session is checked every 10 minutes, so an expired session shows a warning before a round is due. The account's profile picture comes from LINE's CDN; only its path is read from the cached profile.
+The console listens to `GET /api/events` (server-sent events). The server announces only _what_ changed (`deliveries`, `schedules`, `account`), and the page then reloads that part. If the stream drops, the browser reconnects by itself and the page polls every 60 s until it does. The LINE session is checked every 10 minutes and right before each round, so a dropped session shows a warning before a round is due. Every connection, drop and disconnection is kept in `session_events` and listed under History ("ประวัติการเชื่อมต่อบัญชี LINE") with the reason (logged out from the LINE app, LINE refusing the token, or unclear) and how long the connection lasted. A check that could not reach LINE is shown as temporary and is never counted as a drop. The account's profile picture comes from LINE's CDN; only its path is read from the cached profile.
 
 ## Notes
 
