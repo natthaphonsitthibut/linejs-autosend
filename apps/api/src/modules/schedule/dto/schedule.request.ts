@@ -1,0 +1,59 @@
+import { z } from 'zod';
+import { ZodValidationPipe } from '#shared/http/zod-validation.pipe.js';
+import { InvalidSchedule } from '#modules/schedule/model/schedule.errors.js';
+import { isGroupId, limits, type ScheduleInput } from '#modules/schedule/model/schedule.js';
+
+const malformed = 'ข้อมูลรอบการส่งไม่ถูกต้อง';
+const nameReason = `กรุณาระบุชื่อรอบการส่ง ความยาวไม่เกิน ${limits.name} ตัวอักษร`;
+const timeReason = 'กรุณาระบุเวลาส่งให้ถูกต้อง';
+const daysReason = 'กรุณาเลือกวันที่ส่งอย่างน้อย 1 วัน';
+const targetsReason = `กรุณาเลือกกลุ่มปลายทาง 1–${limits.targets} กลุ่ม`;
+const messageReason = (group: string) =>
+  `กรุณาระบุข้อความสำหรับกลุ่ม ${group} ความยาวไม่เกิน ${limits.message.toLocaleString('en-US')} ตัวอักษร`;
+
+const target = z
+  .strictObject(
+    {
+      groupId: z.custom<string>(isGroupId, { error: 'รหัสกลุ่ม LINE ไม่ถูกต้อง' }),
+      groupName: z.string({ error: malformed }).optional(),
+      // Any value is read; a missing or non-text message gets the per-group reason below.
+      message: z.unknown(),
+    },
+    { error: malformed },
+  )
+  .transform((t, ctx) => {
+    const groupName = (t.groupName ?? '').trim().slice(0, 200);
+    const message = typeof t.message === 'string' ? t.message.replace(/\r\n/g, '\n') : '';
+    if (!message.trim() || message.length > limits.message) {
+      ctx.addIssue({ code: 'custom', message: messageReason(groupName || t.groupId) });
+      return z.NEVER;
+    }
+    return { groupId: t.groupId, groupName, message };
+  });
+
+/** A round from the editor: every field checked in form order, each with its Thai reason. */
+export const scheduleRequest = z
+  .strictObject(
+    {
+      name: z.string({ error: nameReason }).trim().min(1, nameReason).max(limits.name, nameReason),
+      time: z.string({ error: timeReason }).regex(/^([01]\d|2[0-3]):[0-5]\d$/, timeReason),
+      days: z
+        .array(z.int({ error: daysReason }).min(0, daysReason).max(6, daysReason), { error: daysReason })
+        .min(1, daysReason)
+        .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+      enabled: z.boolean({ error: 'กรุณาระบุสถานะการใช้งาน' }),
+      targets: z
+        .array(target, { error: targetsReason })
+        .min(1, targetsReason)
+        .max(limits.targets, targetsReason)
+        .refine(
+          (targets) => new Set(targets.map((t) => t.groupId)).size === targets.length,
+          'ไม่สามารถเลือกกลุ่มเดียวกันซ้ำในรอบการส่งเดียวกัน',
+        ),
+    },
+    { error: malformed },
+  )
+  .transform((s): ScheduleInput => s);
+
+export type ScheduleRequest = z.output<typeof scheduleRequest>;
+export const scheduleRequestPipe = new ZodValidationPipe(scheduleRequest, (m) => new InvalidSchedule(m));

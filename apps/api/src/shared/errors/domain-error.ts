@@ -14,3 +14,11 @@ export abstract class DomainError extends Error {
     this.name = new.target.name;
   }
 }
+
+/** A request the API cannot read (bad query value, malformed parameter). */
+export class InvalidRequest extends DomainError {
+  readonly kind = 'bad_request';
+  constructor() {
+    super('BAD_REQUEST', 'คำขอไม่ถูกต้อง');
+  }
+}
