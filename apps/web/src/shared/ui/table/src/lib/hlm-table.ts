@@ -22,7 +22,7 @@ export class HlmTableContainer {
 })
 export class HlmTable {
   constructor() {
-    classes(() => 'w-full caption-bottom text-sm');
+    classes(() => 'w-full border-collapse text-sm');
   }
 }
 
@@ -37,7 +37,7 @@ export class HlmTable {
 })
 export class HlmTHead {
   constructor() {
-    classes(() => '[&_tr]:border-b');
+    classes(() => '');
   }
 }
 
@@ -52,7 +52,7 @@ export class HlmTHead {
 })
 export class HlmTBody {
   constructor() {
-    classes(() => '[&_tr:last-child]:border-0');
+    classes(() => 'wide:[&>tr:last-child>td]:border-b-0');
   }
 }
 
@@ -82,10 +82,7 @@ export class HlmTFoot {
 })
 export class HlmTr {
   constructor() {
-    classes(
-      () =>
-        'hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors has-aria-expanded:bg-muted/50',
-    );
+    classes(() => 'transition-colors duration-150 wide:data-[state=open]:[&>td]:border-b-transparent');
   }
 }
 
@@ -102,7 +99,7 @@ export class HlmTh {
   constructor() {
     classes(
       () =>
-        'text-foreground h-10 px-2 text-start align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pe-0',
+        'border-b border-border bg-muted px-4 py-2.5 text-left text-button-sm font-medium whitespace-nowrap text-muted-foreground',
     );
   }
 }
@@ -116,9 +113,10 @@ export class HlmTh {
   exportAs: 'hlmTd',
   host: { 'data-slot': 'table-cell' },
 })
+/** Cell chrome only from the wide breakpoint up: below it each row becomes a card (styles.css). */
 export class HlmTd {
   constructor() {
-    classes(() => 'p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pe-0');
+    classes(() => 'wide:border-b wide:border-border wide:px-4 wide:py-4 wide:align-middle');
   }
 }
 
