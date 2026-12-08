@@ -9,6 +9,9 @@ import {
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { icons } from './icons';
 import { GroupCombobox } from './group-combobox';
 import { TimePicker } from './time-picker';
@@ -20,7 +23,7 @@ type Draft = Target & { preview: string | null; confirming: boolean; note: strin
 @Component({
   selector: 'app-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIcon, TimePicker, GroupCombobox, HlmButton],
+  imports: [NgIcon, TimePicker, GroupCombobox, HlmButton, HlmInput, HlmLabel, HlmTextarea],
   viewProviders: [icons],
   templateUrl: './editor.html',
 })

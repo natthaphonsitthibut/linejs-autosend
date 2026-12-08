@@ -1,6 +1,31 @@
 import { brnClasses, type BrnClassesOptions } from '@spartan-ng/brain/core';
 import { type ClassValue, clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
+
+/**
+ * Our theme's extra font sizes and shadows (styles.css @theme), so merging keeps `text-field` beside
+ * `text-foreground` instead of treating both as colours.
+ */
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      'font-size': [{ text: ['button-sm', 'field'] }],
+      shadow: [
+        {
+          shadow: [
+            'hairline',
+            'hairline-strong',
+            'hairline-faint',
+            'solid',
+            'solid-line',
+            'solid-destructive',
+            'pressed',
+          ],
+        },
+      ],
+    },
+  },
+});
 
 /** Merges class values and resolves Tailwind CSS conflicts (clsx + tailwind-merge). */
 export const hlm = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
