@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { BeforeSendError } from '#modules/line/model/line.errors.js';
+import { BeforeSendError, SessionError } from '#modules/line/model/line.errors.js';
 import { SendLineMessageService } from '#modules/line/service/send-line-message.service.js';
 import { VerifyLineSessionService } from '#modules/line/service/verify-line-session.service.js';
 import { MessageNotSent } from '#modules/schedule/model/delivery.js';
@@ -32,7 +32,7 @@ export class LineModuleGateway extends LineMessenger {
 /** "Not sent" stays "not sent"; anything else keeps its meaning (outcome unknown). */
 const notSent = (error: unknown): Error =>
   error instanceof BeforeSendError
-    ? new MessageNotSent()
+    ? new MessageNotSent(error instanceof SessionError && error.kind === 'network' ? 'network' : 'session')
     : error instanceof Error
       ? error
       : new Error('LINE failed');

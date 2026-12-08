@@ -8,7 +8,7 @@ export abstract class LineGateway {
   abstract cancelLogin(): void;
   abstract logout(): Promise<void>;
   abstract groups(): Promise<Group[]>;
-  /** Confirms the saved session still works; throws BeforeSendError otherwise. */
+  /** Confirms the saved session still works; throws SessionError (why it does not) otherwise. */
   abstract verify(): Promise<void>;
   /** Returns LINE's message ID. BeforeSendError = not sent; any other error = outcome unknown. */
   abstract send(groupId: string, text: string): Promise<string>;

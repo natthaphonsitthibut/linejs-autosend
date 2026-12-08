@@ -4,6 +4,7 @@ import { CheckLineSessionService } from '#modules/line/service/check-line-sessio
 import { DisconnectLineService } from '#modules/line/service/disconnect-line.service.js';
 import { GetAccountStatusService } from '#modules/line/service/get-account-status.service.js';
 import { GetLineLoginService } from '#modules/line/service/get-line-login.service.js';
+import { ListSessionEventsService } from '#modules/line/service/list-session-events.service.js';
 import { ListLineGroupsService } from '#modules/line/service/list-line-groups.service.js';
 import { StartLineLoginService } from '#modules/line/service/start-line-login.service.js';
 
@@ -17,6 +18,7 @@ export class LineController {
     private readonly disconnect: DisconnectLineService,
     private readonly listGroups: ListLineGroupsService,
     private readonly checkSession: CheckLineSessionService,
+    private readonly listSessions: ListSessionEventsService,
   ) {}
   @Get('status') status() {
     return this.getStatus.execute();
@@ -38,5 +40,8 @@ export class LineController {
   }
   @HttpCode(200) @Post('check') check() {
     return this.checkSession.execute();
+  }
+  @Get('sessions') sessions() {
+    return this.listSessions.execute();
   }
 }

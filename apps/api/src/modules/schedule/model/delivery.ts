@@ -21,8 +21,15 @@ export interface Delivery {
   createdAt: string;
   updatedAt: string;
 }
-/** The message command never ran (session not usable, bad input), so sending again cannot duplicate it. */
-export class MessageNotSent extends Error {}
+/**
+ * The message command never ran, so sending again cannot duplicate it. `network`: LINE could not be reached to
+ * check the session (try again later) · `session`: not connected or the connection dropped.
+ */
+export class MessageNotSent extends Error {
+  constructor(readonly reason: 'session' | 'network' = 'session') {
+    super(`not sent (${reason})`);
+  }
+}
 
 export type Claim = Pick<
   Delivery,
