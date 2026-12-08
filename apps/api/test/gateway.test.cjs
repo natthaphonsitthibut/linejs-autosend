@@ -1,0 +1,116 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const { PassThrough } = require('node:stream');
+const { LinejsGateway, readLoginOutput } = require('../dist/gateway/linejs.js');
+const { BeforeSendError } = require('../dist/port/line.js');
+const { isLocal } = require('../dist/controller/local-only.guard.js');
+const { group } = require('./support.cjs');
+
+function cli(answers) {
+  const calls = [];
+  const invoke = async args => {
+    calls.push(args);
+    const key = args.slice(0, 2).join(' ');
+    const answer = typeof answers[key] === 'function' ? answers[key](args) : answers[key];
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  return { calls, invoke };
+}
+function fakeChild() {
+  const child = new EventEmitter();
+  child.stdout = new PassThrough(); child.stderr = new PassThrough();
+  child.kill = () => { child.emit('close', null); return true; };
+  return child;
+}
+const tick = () => new Promise(r => setImmediate(r));
+const qrText = ['', '████  ██', '██  ████', '', 'Scan this URL with LINE:', 'https://line.me/R/au/lgn/sq/abc', ''].join('\n');
+
+test('reads the QR grid, URL and then the PIN from login output', () => {
+  const scan = readLoginOutput(qrText);
+  assert.equal(scan.url, 'https://line.me/R/au/lgn/sq/abc');
+  assert.deepEqual(scan.qr, [[true, true, false, true], [true, false, true, true]]);
+  assert.equal(scan.pin, undefined);
+  assert.equal(readLoginOutput(qrText + '\nEnter this PIN in the LINE app:\n  123456\n').pin, '123456');
+});
+
+test('reads a real CLI QR (border rows included) as the exact code grid', () => {
+  const { readFileSync } = require('node:fs');
+  const text = readFileSync(__dirname + '/fixtures/login-qr.txt', 'utf8');
+  const expected = JSON.parse(readFileSync(__dirname + '/fixtures/login-qr.json', 'utf8'));
+  const seen = readLoginOutput(text);
+  assert.equal(seen.url, 'https://line.me/R/au/lgn/sq/fixture-not-a-real-session');
+  assert.deepEqual(seen.qr, expected);
+});
+
+test('login moves scan → pin → done and keeps no session output', async () => {
+  const child = fakeChild();
+  const g = new LinejsGateway(cli({}).invoke, () => child);
+  g.startLogin();
+  await tick();
+  child.stderr.write(qrText);
+  await tick();
+  assert.equal(g.loginState().step, 'scan');
+  child.stderr.write('Enter this PIN in the LINE app:\n  654321\n');
+  await tick();
+  assert.deepEqual(g.loginState(), { step: 'pin', pin: '654321' });
+  child.stdout.write(JSON.stringify({ ok: true, saved: true, account: { displayName: 'Owner' } }));
+  await tick();
+  child.emit('close', 0);
+  await tick();
+  assert.deepEqual(g.loginState(), { step: 'done', displayName: 'Owner' });
+});
+
+test('a cancelled or failed login reports failure', async () => {
+  const child = fakeChild();
+  const g = new LinejsGateway(cli({}).invoke, () => child);
+  g.startLogin();
+  await tick();
+  g.cancelLogin();
+  await tick();
+  assert.equal(g.loginState().step, 'failed');
+});
+
+test('groups lists only group chats, sorted by name', async () => {
+  const g = new LinejsGateway(cli({ 'chats list': { chats: [
+    { mid: group(2), name: 'ข' }, { mid: 'u' + '1'.repeat(32), name: 'friend' }, { mid: group(1), name: 'ก' }, { mid: 'r123', name: 'room' },
+  ] } }).invoke, fakeChild);
+  assert.deepEqual(await g.groups(), [{ id: group(1), name: 'ก' }, { id: group(2), name: 'ข' }]);
+});
+
+test('verify fails before sending when the session is not valid', async () => {
+  for (const status of [{ authenticated: true, verified: false }, { authenticated: false }, new Error('exit 1')]) {
+    const g = new LinejsGateway(cli({ 'auth status': status }).invoke, fakeChild);
+    await assert.rejects(g.verify(), BeforeSendError);
+  }
+});
+
+test('send passes the text as one --text= argument and checks the receipt', async () => {
+  const c = cli({ 'chats send': args => ({ ok: true, message: { id: 'm1', to: args[2] } }) });
+  const g = new LinejsGateway(c.invoke, fakeChild);
+  assert.equal(await g.send(group(1), '- เริ่มด้วยขีด'), 'm1');
+  assert.deepEqual(c.calls[0], ['chats', 'send', group(1), '--text=- เริ่มด้วยขีด']);
+  for (const reply of [{ ok: true, message: { id: 'm1', to: group(2) } }, { ok: true, message: {} }, { ok: false }, new Error('timeout')]) {
+    const g2 = new LinejsGateway(cli({ 'chats send': reply }).invoke, fakeChild);
+    await assert.rejects(g2.send(group(1), 'hi'), e => !(e instanceof BeforeSendError));
+  }
+  await assert.rejects(g.send('not-a-group', 'hi'), BeforeSendError);
+});
+
+test('CLI calls run one at a time', async () => {
+  let running = 0, peak = 0;
+  const invoke = async () => { running++; peak = Math.max(peak, running); await tick(); running--; return { ok: true, message: { id: 'x', to: group(1) } }; };
+  const g = new LinejsGateway(invoke, fakeChild);
+  await Promise.all([g.send(group(1), 'a'), g.send(group(1), 'b'), g.send(group(1), 'c')]);
+  assert.equal(peak, 1);
+});
+
+test('the API answers only this machine', () => {
+  const req = (addr, host, origin) => ({ socket: { remoteAddress: addr }, headers: { host, ...(origin ? { origin } : {}) } });
+  assert.ok(isLocal(req('127.0.0.1', '127.0.0.1:4314')));
+  assert.ok(isLocal(req('::1', 'localhost:4200', 'http://localhost:4200')));
+  assert.ok(!isLocal(req('192.168.1.5', '127.0.0.1:4314')));
+  assert.ok(!isLocal(req('127.0.0.1', 'evil.example:4314')));
+  assert.ok(!isLocal(req('127.0.0.1', '127.0.0.1:4314', 'https://evil.example')));
+});

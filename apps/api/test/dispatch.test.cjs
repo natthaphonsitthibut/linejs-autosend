@@ -1,0 +1,70 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { setup, input, BeforeSendError, group, run } = require('./support.cjs');
+
+const at = { runKey: 's1@2026-12-08T08:00', date: '2026-12-08', time: '08:00', trigger: 'schedule' };
+const statuses = async j => Object.fromEntries((await j.recent(100)).map(d => [d.groupId, d.status]));
+
+test('a round sends each group its own message once, with its own ticket', async () => {
+  const { line, schedules, journal, dispatch } = setup();
+  const s = await schedules.create(input());
+  await run(dispatch, dispatch.claims(s, s.targets, at));
+  assert.deepEqual(line.sent.map(x => x.groupId), [group(1), group(2), group(3)]);
+  assert.equal(line.sent[1].text, `เคส TK-20261208-0800-${s.id}-02 ถึง เขต 2 รอบ รอบเช้า 08:00`);
+  assert.deepEqual(Object.values(await statuses(journal)), ['sent', 'sent', 'sent']);
+  assert.equal((await journal.recent(1))[0].receipt, 'msg-3');
+});
+
+test('the same occurrence started twice at once sends once', async () => {
+  const { line, schedules, dispatch } = setup();
+  const s = await schedules.create(input());
+  const [a, b] = await Promise.all([dispatch.deliver(dispatch.claims(s, s.targets, at)), dispatch.deliver(dispatch.claims(s, s.targets, at))]);
+  await Promise.all([a.done, b.done]);
+  assert.equal(a.claimed + b.claimed, 3);
+  assert.equal(line.sent.length, 3);
+});
+
+test('expired session: nothing is sent, all failed, and a later attempt sends', async () => {
+  const { line, schedules, journal, dispatch } = setup();
+  const s = await schedules.create(input());
+  line.verifyError = new BeforeSendError();
+  await run(dispatch, dispatch.claims(s, s.targets, at));
+  assert.equal(line.sent.length, 0);
+  assert.deepEqual(Object.values(await statuses(journal)), ['failed', 'failed', 'failed']);
+  line.verifyError = null;
+  await run(dispatch, dispatch.claims(s, s.targets, at));
+  assert.equal(line.sent.length, 3);
+  assert.deepEqual(Object.values(await statuses(journal)), ['sent', 'sent', 'sent']);
+});
+
+test('a send that may have reached LINE is unknown and never resent automatically', async () => {
+  const { line, schedules, journal, dispatch } = setup();
+  const s = await schedules.create(input());
+  line.sendError = id => (id === group(2) ? new Error('timeout') : null);
+  await run(dispatch, dispatch.claims(s, s.targets, at));
+  assert.equal((await statuses(journal))[group(2)], 'unknown');
+  line.sendError = () => null;
+  await run(dispatch, dispatch.claims(s, s.targets, at));
+  assert.equal(line.sent.filter(x => x.groupId === group(2)).length, 1);
+});
+
+test('only the group that failed before sending is retried', async () => {
+  const { line, schedules, journal, dispatch } = setup();
+  const s = await schedules.create(input());
+  line.sendError = id => (id === group(3) ? new BeforeSendError() : null);
+  await run(dispatch, dispatch.claims(s, s.targets, at));
+  line.sendError = () => null;
+  const again = await run(dispatch, dispatch.claims(s, s.targets, at));
+  assert.equal(again.claimed, 1);
+  assert.deepEqual(line.sent.map(x => x.groupId), [group(1), group(2), group(3), group(3)]);
+  assert.equal((await statuses(journal))[group(3)], 'sent');
+});
+
+test('an interrupted send becomes unknown on restart and blocks the occurrence', async () => {
+  const { schedules, journal, dispatch } = setup();
+  const s = await schedules.create(input());
+  await journal.claim(dispatch.claims(s, s.targets, at)[0]); // crash right after the claim
+  assert.equal(await journal.settleInterrupted(), 1);
+  assert.equal((await journal.recent(1))[0].status, 'unknown');
+  assert.equal(await journal.started(at.runKey), true);
+});
