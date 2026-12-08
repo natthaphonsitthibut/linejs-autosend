@@ -1,0 +1,65 @@
+import type { Delivery } from '../../api/src/model/delivery';
+import type { ScheduleInput, ScheduleView, Target } from '../../api/src/model/schedule';
+import type { Group, LoginState } from '../../api/src/port/line';
+
+export type { Delivery, Group, LoginState, ScheduleInput, ScheduleView, Target };
+export type AccountStatus = { loggedIn: boolean; displayName: string | null; login: LoginState };
+export type Settings = { placeholders: string[]; defaultMessage: string };
+
+export class ApiError extends Error {}
+
+async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method, cache: 'no-store',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch { throw new ApiError('ติดต่อเซิร์ฟเวอร์ไม่ได้'); }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null) as { message?: unknown } | null;
+    throw new ApiError(typeof data?.message === 'string' ? data.message : 'ทำรายการไม่สำเร็จ (' + res.status + ')');
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export const api = {
+  settings: () => call<Settings>('GET', '/api/settings'),
+  account: () => call<AccountStatus>('GET', '/api/line/status'),
+  startLogin: () => call<LoginState>('POST', '/api/line/login'),
+  loginState: () => call<LoginState>('GET', '/api/line/login'),
+  cancelLogin: () => call<void>('POST', '/api/line/login/cancel'),
+  logout: () => call<void>('POST', '/api/line/logout'),
+  groups: () => call<Group[]>('GET', '/api/line/groups'),
+  schedules: () => call<ScheduleView[]>('GET', '/api/schedules'),
+  create: (s: ScheduleInput) => call<ScheduleView>('POST', '/api/schedules', s),
+  update: (id: number, s: ScheduleInput) => call<ScheduleView>('PUT', '/api/schedules/' + id, s),
+  remove: (id: number) => call<void>('DELETE', '/api/schedules/' + id),
+  sendNow: (id: number) => call<{ groups: number }>('POST', '/api/schedules/' + id + '/send'),
+  testSend: (t: Target, scheduleName: string) => call<{ groups: number }>('POST', '/api/test-send', { ...t, scheduleName }),
+  preview: (t: Target, scheduleName: string, time: string) => call<{ text: string }>('POST', '/api/preview', { ...t, scheduleName, time }),
+  history: () => call<Delivery[]>('GET', '/api/deliveries'),
+  resend: (id: number) => call<{ groups: number }>('POST', '/api/deliveries/' + id + '/resend'),
+};
+
+/** Monday-first, as people read a week in Thailand. Values are JS weekdays (0 = Sunday). */
+export const week = [
+  { day: 1, short: 'จ', long: 'จันทร์' }, { day: 2, short: 'อ', long: 'อังคาร' }, { day: 3, short: 'พ', long: 'พุธ' },
+  { day: 4, short: 'พฤ', long: 'พฤหัสบดี' }, { day: 5, short: 'ศ', long: 'ศุกร์' }, { day: 6, short: 'ส', long: 'เสาร์' },
+  { day: 0, short: 'อา', long: 'อาทิตย์' },
+];
+export function daysLabel(days: number[]) {
+  const set = new Set(days);
+  if (set.size === 7) return 'ทุกวัน';
+  if (set.size === 5 && [1, 2, 3, 4, 5].every(d => set.has(d))) return 'จันทร์–ศุกร์';
+  if (set.size === 2 && set.has(0) && set.has(6)) return 'เสาร์–อาทิตย์';
+  return week.filter(w => set.has(w.day)).map(w => w.short).join(' ');
+}
+const when = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const stamp = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+export const formatWhen = (iso: string) => when.format(new Date(iso)) + ' น.';
+export const formatStamp = (iso: string) => stamp.format(new Date(iso));
+export const statusLabel: Record<Delivery['status'], string> = {
+  sending: 'กำลังส่ง', sent: 'ส่งแล้ว', failed: 'ส่งไม่สำเร็จ', unknown: 'ยังยืนยันไม่ได้',
+};

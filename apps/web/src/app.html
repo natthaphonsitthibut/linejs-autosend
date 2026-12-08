@@ -1,0 +1,184 @@
+<header class="bar">
+  <div class="brand">
+    <h1>LINE ส่งอัตโนมัติ</h1>
+    <p class="muted">ตั้งรอบ วัน และเวลา ระบบส่งข้อความเข้ากลุ่ม LINE ให้เอง (เวลากรุงเทพฯ)</p>
+  </div>
+  <div class="account">
+    @if (account(); as a) {
+      @if (a.loggedIn) {
+        <span class="status" data-status="sent">เชื่อมต่อ LINE แล้ว</span>
+        <strong>{{ a.displayName ?? 'บัญชี LINE' }}</strong>
+        @if (asking('logout', 0)) {
+          <span class="confirm">ออกจากระบบ? รอบที่ตั้งไว้จะส่งไม่ได้
+            <button type="button" class="primary" (click)="logout()">ออกจากระบบ</button>
+            <button type="button" class="ghost" (click)="confirm.set(null)">ยกเลิก</button>
+          </span>
+        } @else {
+          <button type="button" class="ghost" (click)="ask('logout', 0)">ออกจากระบบ</button>
+        }
+      } @else if (!loggingIn()) {
+        <span class="status" data-status="failed">ยังไม่ได้เข้าสู่ระบบ LINE</span>
+        <button type="button" class="primary" (click)="startLogin()">เข้าสู่ระบบ LINE</button>
+      }
+    }
+  </div>
+</header>
+
+<p class="sr-only" aria-live="polite">{{ notice() }}</p>
+@if (error()) {
+  <section class="banner danger" role="alert">
+    <p>{{ error() }}</p>
+    <button type="button" class="ghost" (click)="error.set(''); ngOnInit()">ลองอีกครั้ง</button>
+  </section>
+}
+@if (notice()) {
+  <section class="banner ok"><p>{{ notice() }}</p><button type="button" class="link" (click)="notice.set('')">ปิด</button></section>
+}
+
+@if (loggingIn() || login().step === 'failed') {
+  <section class="panel login" aria-labelledby="login-title">
+    <h2 id="login-title">เข้าสู่ระบบ LINE</h2>
+    @switch (login().step) {
+      @case ('starting') { <p class="loading" role="status">กำลังขอ QR จาก LINE…</p> }
+      @case ('scan') {
+        @if (login(); as l) { @if (l.step === 'scan') {
+          <div class="login-body">
+            <app-qr [grid]="l.qr" />
+            <ol>
+              <li>เปิดแอป LINE บนมือถือ</li>
+              <li>กดไอคอนสแกน QR แล้วสแกนรูปนี้</li>
+              <li>รอเลข PIN ขึ้นที่หน้านี้ แล้วพิมพ์ในแอป LINE</li>
+            </ol>
+          </div>
+        } }
+      }
+      @case ('pin') {
+        @if (login(); as l) { @if (l.step === 'pin') {
+          <p>พิมพ์เลขนี้ในแอป LINE บนมือถือ</p>
+          <p class="pin" aria-label="PIN">{{ l.pin }}</p>
+        } }
+      }
+      @case ('failed') {
+        @if (login(); as l) { @if (l.step === 'failed') { <p class="danger-text">{{ l.reason }}</p> } }
+      }
+    }
+    <div class="row">
+      @if (login().step === 'failed') {
+        <button type="button" class="primary" (click)="startLogin()">ลองเข้าสู่ระบบอีกครั้ง</button>
+        <button type="button" class="ghost" (click)="login.set({ step: 'idle' })">ปิด</button>
+      } @else {
+        <button type="button" class="ghost" (click)="cancelLogin()">ยกเลิก</button>
+      }
+    </div>
+  </section>
+}
+
+@if (editing() && settings(); as st) {
+  <app-editor [schedule]="editingSchedule()" [groups]="groups()" [groupsError]="groupsError()" [loggedIn]="loggedIn()"
+    [placeholders]="st.placeholders" [defaultMessage]="st.defaultMessage"
+    (saved)="saved($event)" (closed)="editing.set(null)" (reloadGroups)="loadGroups()" (sent)="refreshSoon()" />
+} @else {
+  <section aria-labelledby="schedules-title">
+    <div class="section-head">
+      <h2 id="schedules-title">รอบส่ง</h2>
+      <button type="button" class="primary" (click)="edit('new')">+ เพิ่มรอบ</button>
+    </div>
+    @if (schedules(); as list) {
+      @if (!list.length) {
+        <div class="empty">
+          <p>ยังไม่มีรอบส่ง</p>
+          <button type="button" class="primary" (click)="edit('new')">เพิ่มรอบแรก</button>
+        </div>
+      }
+      <ul class="cards">
+        @for (s of list; track s.id) {
+          <li class="card" [class.off]="!s.enabled">
+            <div class="card-main">
+              <p class="time">{{ s.time }} น.</p>
+              <div>
+                <h3>{{ s.name }}</h3>
+                <p class="muted small">{{ daysLabel(s.days) }} · {{ s.targets.length }} กลุ่ม</p>
+                <p class="small">
+                  @if (s.nextRun) { ครั้งถัดไป {{ formatWhen(s.nextRun) }} } @else { <span class="muted">ปิดไว้ ไม่ส่งอัตโนมัติ</span> }
+                </p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" [checked]="s.enabled" (change)="toggle(s)" [attr.aria-label]="'เปิดใช้งานรอบ ' + s.name" />
+                <span>{{ s.enabled ? 'เปิด' : 'ปิด' }}</span>
+              </label>
+            </div>
+            <p class="groups muted small">{{ s.targets.map(t => t.groupName).join(' · ') }}</p>
+            <div class="row actions">
+              <button type="button" (click)="edit(s)">แก้ไข</button>
+              @if (asking('send', s.id)) {
+                <span class="confirm">ส่งเข้า {{ s.targets.length }} กลุ่มตอนนี้?
+                  <button type="button" class="primary" (click)="sendNow(s)">ส่งเลย</button>
+                  <button type="button" class="ghost" (click)="confirm.set(null)">ยกเลิก</button>
+                </span>
+              } @else {
+                <button type="button" [disabled]="!loggedIn()" (click)="ask('send', s.id)">ส่งตอนนี้</button>
+              }
+              @if (asking('remove', s.id)) {
+                <span class="confirm">ลบรอบนี้? ประวัติการส่งยังอยู่
+                  <button type="button" class="danger" (click)="remove(s)">ลบ</button>
+                  <button type="button" class="ghost" (click)="confirm.set(null)">ยกเลิก</button>
+                </span>
+              } @else {
+                <button type="button" class="link danger-text" (click)="ask('remove', s.id)">ลบ</button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    } @else if (!error()) {
+      <p class="loading" role="status">กำลังโหลดรอบส่ง…</p>
+    }
+  </section>
+}
+
+<section class="panel" aria-labelledby="history-title">
+  <div class="panel-head">
+    <h2 id="history-title">ประวัติการส่ง</h2>
+    <button type="button" class="ghost" (click)="loadHistory()">รีเฟรช</button>
+  </div>
+  @if (history(); as rows) {
+    @if (!rows.length) {
+      <p class="empty">ยังไม่มีการส่ง ข้อความที่ส่งแล้วจะขึ้นที่นี่</p>
+    } @else {
+      <table>
+        <thead><tr><th scope="col">เวลา</th><th scope="col">รอบ</th><th scope="col">กลุ่ม</th><th scope="col">สถานะ</th><th scope="col"><span class="sr-only">ทำรายการ</span></th></tr></thead>
+        <tbody>
+          @for (d of rows; track d.id) {
+            <tr>
+              <td class="nowrap">{{ formatStamp(d.updatedAt) }}</td>
+              <td>{{ d.scheduleName }}@if (d.trigger === 'manual') { <span class="muted small"> (กดส่งเอง)</span> }</td>
+              <td>{{ d.groupName }}</td>
+              <td>
+                <span class="status" [attr.data-status]="d.status">{{ statusLabel[d.status] }}</span>
+                @if (d.note) { <p class="muted small">{{ d.note }}</p> }
+              </td>
+              <td class="row-actions">
+                <button type="button" class="link" [attr.aria-expanded]="opened() === d.id" (click)="toggleOpen(d.id)">{{ opened() === d.id ? 'ซ่อน' : 'ดูข้อความ' }}</button>
+                @if (d.status === 'failed' || d.status === 'unknown') {
+                  @if (asking('resend', d.id)) {
+                    <span class="confirm">{{ d.status === 'unknown' ? 'อาจซ้ำ ตรวจในกลุ่มแล้ว?' : 'ส่งอีกครั้ง?' }}
+                      <button type="button" class="primary" (click)="resend(d)">ส่ง</button>
+                      <button type="button" class="ghost" (click)="confirm.set(null)">ยกเลิก</button>
+                    </span>
+                  } @else {
+                    <button type="button" class="link" [disabled]="!loggedIn()" (click)="ask('resend', d.id)">ส่งซ้ำ</button>
+                  }
+                }
+              </td>
+            </tr>
+            @if (opened() === d.id) {
+              <tr class="detail"><td colspan="5"><pre class="message">{{ d.body }}</pre></td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    }
+  } @else if (!error()) {
+    <p class="loading" role="status">กำลังโหลดประวัติ…</p>
+  }
+</section>

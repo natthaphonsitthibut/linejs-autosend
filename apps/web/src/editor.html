@@ -1,0 +1,99 @@
+<section class="panel editor" aria-labelledby="editor-title">
+  <div class="panel-head">
+    <h2 id="editor-title">{{ schedule() ? 'แก้ไขรอบ' : 'เพิ่มรอบใหม่' }}</h2>
+    <button type="button" class="ghost" (click)="closed.emit()">ปิด</button>
+  </div>
+
+  <form class="editor-form" (submit)="$event.preventDefault(); save()">
+    <div class="row">
+      <label class="field grow">
+        <span>ชื่อรอบ</span>
+        <input type="text" name="name" maxlength="80" required placeholder="เช่น แจ้งเคสรอบเช้า"
+          [value]="name()" (input)="name.set($any($event.target).value)" />
+      </label>
+      <label class="field">
+        <span>เวลา (กรุงเทพฯ)</span>
+        <input type="time" name="time" required [value]="time()" (input)="time.set($any($event.target).value)" />
+      </label>
+      <label class="switch">
+        <input type="checkbox" name="enabled" [checked]="enabled()" (change)="enabled.set($any($event.target).checked)" />
+        <span>{{ enabled() ? 'เปิดใช้งาน' : 'ปิดไว้' }}</span>
+      </label>
+    </div>
+
+    <fieldset class="field">
+      <legend>วันที่ส่ง</legend>
+      <div class="days">
+        @for (w of week; track w.day) {
+          <label class="day">
+            <input type="checkbox" [checked]="hasDay(w.day)" (change)="toggleDay(w.day)" [attr.aria-label]="w.long" />
+            <span>{{ w.short }}</span>
+          </label>
+        }
+        <span class="quick">
+          <button type="button" class="link" (click)="setDays([1,2,3,4,5])">จ–ศ</button>
+          <button type="button" class="link" (click)="setDays([0,1,2,3,4,5,6])">ทุกวัน</button>
+        </span>
+      </div>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>กลุ่มปลายทางและข้อความ ({{ targets().length }} กลุ่ม)</legend>
+      @if (!loggedIn()) {
+        <p class="hint">เข้าสู่ระบบ LINE ก่อน จึงจะเลือกกลุ่มได้</p>
+      } @else {
+        <div class="row">
+          <label class="field grow">
+            <span class="sr-only">เลือกกลุ่ม</span>
+            <select name="pick" [value]="pick()" (change)="pick.set($any($event.target).value)">
+              <option value="">— เลือกกลุ่ม LINE ({{ available().length }} กลุ่ม) —</option>
+              @for (g of available(); track g.id) { <option [value]="g.id">{{ g.name }}</option> }
+            </select>
+          </label>
+          <button type="button" [disabled]="!pick()" (click)="addGroup()">เพิ่มกลุ่ม</button>
+          <button type="button" class="ghost" [disabled]="!available().length" (click)="addAll()">เพิ่มทุกกลุ่ม</button>
+          <button type="button" class="ghost" (click)="reloadGroups.emit()">โหลดรายชื่อใหม่</button>
+        </div>
+        @if (groupsError()) { <p class="hint danger-text">{{ groupsError() }}</p> }
+      }
+
+      @for (t of targets(); track t.groupId; let i = $index) {
+        <article class="target">
+          <div class="panel-head">
+            <h3>{{ t.groupName || t.groupId }}</h3>
+            <button type="button" class="link danger-text" (click)="removeGroup(i)">เอาออก</button>
+          </div>
+          <label class="field">
+            <span class="sr-only">ข้อความถึง {{ t.groupName }}</span>
+            <textarea #area rows="8" maxlength="5000" [value]="t.message" (input)="edit(i, { message: area.value, preview: null })"></textarea>
+          </label>
+          <div class="chips" aria-label="แทรกตัวแปร">
+            @for (p of placeholders(); track p) {
+              <button type="button" class="chip" (click)="insert(i, area, p)">{{ '{' + p + '}' }}</button>
+            }
+          </div>
+          <div class="row actions">
+            <button type="button" class="ghost" (click)="preview(i)">ดูตัวอย่าง</button>
+            @if (targets().length > 1) { <button type="button" class="ghost" (click)="copyToAll(i)">ใช้ข้อความนี้กับทุกกลุ่ม</button> }
+            @if (t.confirming) {
+              <span class="confirm">ส่งข้อความนี้เข้า "{{ t.groupName }}" ตอนนี้?
+                <button type="button" class="primary" (click)="testSend(i)">ส่งเลย</button>
+                <button type="button" class="ghost" (click)="edit(i, { confirming: false })">ยกเลิก</button>
+              </span>
+            } @else {
+              <button type="button" (click)="edit(i, { confirming: true, note: '' })">ส่งทดสอบเข้ากลุ่มนี้</button>
+            }
+          </div>
+          @if (t.note) { <p class="hint" role="status">{{ t.note }}</p> }
+          @if (t.preview) { <pre class="message">{{ t.preview }}</pre> }
+        </article>
+      }
+    </fieldset>
+
+    @if (error()) { <p class="banner danger" role="alert">{{ error() }}</p> }
+    <div class="row end">
+      <button type="button" class="ghost" (click)="closed.emit()">ยกเลิก</button>
+      <button type="submit" class="primary" [disabled]="busy()">{{ busy() ? 'กำลังบันทึก…' : 'บันทึกรอบ' }}</button>
+    </div>
+  </form>
+</section>
