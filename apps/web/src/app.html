@@ -83,7 +83,7 @@
       (click)="go('rounds')"
     >
       <ng-icon name="lucideCalendarClock" />รอบการส่ง @if (schedules(); as list) {
-      <span class="count">{{ list.length }}</span> }
+      <span hlmBadge variant="count">{{ list.length }}</span> }
     </button>
     <button
       #tab
@@ -93,7 +93,9 @@
       (click)="go('history')"
     >
       <ng-icon name="lucideHistory" />ประวัติการส่ง @if (attention()) {
-      <span class="count alert" [attr.aria-label]="attention() + ' รายการต้องตรวจสอบ'">{{ attention() }}</span>
+      <span hlmBadge variant="warning" [attr.aria-label]="attention() + ' รายการต้องตรวจสอบ'"
+        >{{ attention() }}</span
+      >
       }
     </button>
   </nav>
@@ -102,12 +104,12 @@
 
 <main class="page">
   @if (loadError()) {
-  <section class="callout bad" role="alert">
+  <section hlmAlert variant="destructive">
     <p><strong>ไม่สามารถโหลดข้อมูลได้</strong> {{ loadError() }}</p>
     <button type="button" hlmBtn size="sm" (click)="retryLoad()">ลองอีกครั้ง</button>
   </section>
   } @if (expired() && !loggingIn()) {
-  <section class="callout warn session-alert" role="alert">
+  <section hlmAlert variant="warning" class="session-alert">
     <p>
       <ng-icon name="lucideCircleAlert" /><span
         ><strong>การเชื่อมต่อบัญชี LINE หลุด</strong> @if (dropNote(); as note) { <span>{{ note }}</span> }
@@ -119,7 +121,7 @@
     </button>
   </section>
   } @if (loggingIn() || login().step === 'failed') {
-  <section class="connect" aria-labelledby="connect-title">
+  <section hlmCard class="connect" aria-labelledby="connect-title">
     <ol class="stepper" aria-label="ขั้นตอนการเชื่อมต่อ">
       @for (step of ['สแกนคิวอาร์โค้ด', 'ยืนยันรหัส PIN', 'เชื่อมต่อสำเร็จ']; track step; let n = $index) {
       <li
@@ -141,7 +143,9 @@
     </div>
 
     @if (login().step === 'failed') { @if (login(); as l) { @if (l.step === 'failed') {
-    <p class="callout bad connect-error" role="alert"><ng-icon name="lucideCircleAlert" />{{ l.reason }}</p>
+    <p hlmAlert variant="destructive" class="connect-error">
+      <ng-icon name="lucideCircleAlert" />{{ l.reason }}
+    </p>
     } } } @else { @let l = login();
     <!-- Same three slots in every step, each with a fixed size, so the panel never jumps. -->
     <div class="connect-media">
@@ -155,7 +159,7 @@
         </p>
       </div>
       } @else {
-      <div class="qr-frame skeleton" aria-hidden="true"></div>
+      <div hlmSkeleton class="qr-frame" aria-hidden="true"></div>
       }
     </div>
 
@@ -170,7 +174,7 @@
       ></span>
       } @else {
       <span role="status">กำลังขอคิวอาร์โค้ดจาก LINE</span>
-      <span class="meter skeleton" aria-hidden="true"></span>
+      <span hlmSkeleton class="meter" aria-hidden="true"></span>
       }
     </div>
 
@@ -218,7 +222,7 @@
         <p class="muted">
           @if (schedules(); as list) { @if (list.length) { ทั้งหมด {{ list.length }} รอบ · เปิดใช้งาน {{
           activeCount() }} รอบ } @else { ยังไม่มีรอบการส่ง } } @else {
-          <span class="line-skeleton skeleton" aria-hidden="true"></span> }
+          <span hlmSkeleton class="line-skeleton" aria-hidden="true"></span> }
         </p>
       </div>
       @if (schedules()?.length) {
@@ -229,7 +233,7 @@
     </div>
 
     @if (schedules(); as list) { @if (!list.length) {
-    <div class="empty">
+    <div hlmCard class="empty">
       <h2>เริ่มต้นใช้งาน</h2>
       <ol class="start">
         <li [class.done]="loggedIn()">
@@ -272,7 +276,10 @@
       </ol>
     </div>
     } @else {
-    <div class="table-wrap">
+    <div
+      hlmCard
+      class="table-wrap max-wide:overflow-visible max-wide:rounded-none max-wide:border-0 max-wide:bg-transparent max-wide:shadow-none"
+    >
       <table class="rounds">
         <thead>
           <tr>
@@ -363,7 +370,10 @@
       </table>
     </div>
     } } @else if (!loadError()) {
-    <div class="skeleton-rows" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="skeleton-rows" aria-hidden="true">
+      <span hlmSkeleton class="rounded-none"></span><span hlmSkeleton class="rounded-none"></span
+      ><span hlmSkeleton class="rounded-none"></span>
+    </div>
     <p class="sr-only" role="status">กำลังโหลดรอบการส่ง</p>
     }
   </section>
@@ -381,7 +391,7 @@
           >
           @if (history(); as rows) { @if (rows.length) { {{ rows.length }} รายการล่าสุด@if (attention()) { ·
           <span class="warn-text">ต้องตรวจสอบ {{ attention() }} รายการ</span> } } @else { ยังไม่มีรายการ } } @else
-          { <span class="line-skeleton skeleton" aria-hidden="true"></span> }
+          { <span hlmSkeleton class="line-skeleton" aria-hidden="true"></span> }
         </p>
       </div>
       <button
@@ -396,12 +406,15 @@
     </div>
 
     @if (history(); as rows) { @if (!rows.length) {
-    <div class="empty compact">
+    <div hlmCard class="empty compact">
       <h2>ยังไม่มีการส่ง</h2>
       <p class="muted">รายการจะแสดงที่นี่เมื่อระบบส่งตามรอบ หรือเมื่อมีการส่งทันทีหรือส่งทดสอบ</p>
     </div>
     } @else {
-    <div class="table-wrap">
+    <div
+      hlmCard
+      class="table-wrap max-wide:overflow-visible max-wide:rounded-none max-wide:border-0 max-wide:bg-transparent max-wide:shadow-none"
+    >
       <table class="history">
         <thead>
           <tr>
@@ -419,7 +432,8 @@
               <span>{{ at.date }}</span> <span class="mono">{{ at.time }}</span>
             </td>
             <td data-label="รอบการส่ง">
-              {{ d.scheduleName }}@if (d.trigger === 'manual') { <span class="tag">ส่งด้วยตนเอง</span> }
+              {{ d.scheduleName }}@if (d.trigger === 'manual') {
+              <span hlmBadge class="ml-2">ส่งด้วยตนเอง</span> }
             </td>
             <td data-label="กลุ่มปลายทาง">{{ d.groupName }}</td>
             <td data-label="สถานะ">
@@ -488,7 +502,10 @@
       </table>
     </div>
     } } @else if (!loadError()) {
-    <div class="skeleton-rows" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div class="skeleton-rows" aria-hidden="true">
+      <span hlmSkeleton class="rounded-none"></span><span hlmSkeleton class="rounded-none"></span
+      ><span hlmSkeleton class="rounded-none"></span><span hlmSkeleton class="rounded-none"></span>
+    </div>
     <p class="sr-only" role="status">กำลังโหลดประวัติการส่ง</p>
     }
 
@@ -498,7 +515,10 @@
     @if (sessions(); as events) { @if (!events.length) {
     <p class="muted empty-line">ยังไม่มีประวัติการเชื่อมต่อ</p>
     } @else {
-    <div class="table-wrap">
+    <div
+      hlmCard
+      class="table-wrap max-wide:overflow-visible max-wide:rounded-none max-wide:border-0 max-wide:bg-transparent max-wide:shadow-none"
+    >
       <table class="history sessions" aria-labelledby="sessions-title">
         <thead>
           <tr>
