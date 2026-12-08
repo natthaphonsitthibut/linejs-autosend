@@ -10,3 +10,7 @@ coverage
 
 # local LINE session (apps/api/runtime/line-session.json)
 runtime/
+
+# Playwright
+playwright-report
+test-results

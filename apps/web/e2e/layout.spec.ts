@@ -1,0 +1,75 @@
+import { addRound, box, connect, expect, test } from './support/app';
+
+test('tab underline sits on the header border and slides to the picked tab', async ({ page }) => {
+  await page.goto('/');
+  const indicator = page.locator('.tab-indicator');
+  const rounds = page.getByRole('button', { name: /^รอบการส่ง/ });
+  const history = page.getByRole('button', { name: /^ประวัติการส่ง/ });
+  await expect(indicator).toHaveAttribute('data-ready', '1');
+  await expect
+    .poll(async () => Math.round((await box(indicator)).width))
+    .toBe(Math.round((await box(rounds)).width));
+  const bar = await box(page.getByRole('banner'));
+  const line = await box(indicator);
+  expect(Math.abs(line.y + line.height - (bar.y + bar.height))).toBeLessThan(1);
+
+  await history.click();
+  await page.waitForTimeout(90);
+  const mid = (await box(indicator)).x;
+  const end = (await box(history)).x;
+  expect(mid, 'caught between the tabs').toBeGreaterThan((await box(rounds)).x);
+  expect(mid).toBeLessThan(end);
+  await expect.poll(async () => Math.round((await box(indicator)).x)).toBe(Math.round(end));
+});
+
+test('both tab headings sit at the same height, empty or not', async ({ page }) => {
+  await page.goto('/');
+  const heading = (name: string) => page.getByRole('heading', { name, level: 1 });
+  const top = async (name: string) => Math.round((await box(heading(name))).y);
+  await expect(heading('รอบการส่ง')).toBeVisible();
+  const empty = await top('รอบการส่ง');
+  await page.getByRole('button', { name: /^ประวัติการส่ง/ }).click();
+  await expect.poll(() => top('ประวัติการส่ง')).toBe(empty);
+
+  await page.getByRole('button', { name: /^รอบการส่ง/ }).click();
+  await connect(page);
+  await addRound(page, { name: 'รอบเช้า', time: '08:00', days: 'ทุกวัน', groups: [1] });
+  await expect.poll(() => top('รอบการส่ง')).toBe(empty);
+});
+
+for (const viewport of [
+  { name: 'small phone', width: 320, height: 640 },
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'tablet', width: 768, height: 1024 },
+  { name: 'desktop', width: 1440, height: 900 },
+]) {
+  test(`no sideways scrolling on a ${viewport.name} (${viewport.width}px)`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await connect(page);
+    await addRound(page, {
+      name: 'แจ้งเคสประจำวัน รอบเช้าที่มีชื่อยาวมากเป็นพิเศษ',
+      time: '08:00',
+      days: 'วันทำการ',
+      groups: [1, 2, 3],
+    });
+    for (const tab of [/^รอบการส่ง/, /ประวัติการส่ง/]) {
+      await page.getByRole('button', { name: tab }).click();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+test('assets have hashed names so a new build is never served from cache', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('response', (r) => {
+    if (r.url().endsWith('.js')) scripts.push(new URL(r.url()).pathname);
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'รอบการส่ง', level: 1 })).toBeVisible();
+  expect(scripts.length).toBeGreaterThan(0);
+  for (const s of scripts) expect(s).toMatch(/-[A-Z0-9]{8}\.js$/);
+});

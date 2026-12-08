@@ -4,7 +4,9 @@
   "scripts": {
     "build": "ng build",
     "dev": "ng serve",
-    "test": "echo \"no web tests yet\""
+    "test": "echo \"web journeys run with pnpm test:e2e\"",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p e2e/tsconfig.json"
   },
   "dependencies": {
     "@angular/common": "^22.3.2",
@@ -23,6 +25,10 @@
     "@angular/cli": "^22.3.0",
     "@angular/compiler": "^22.3.2",
     "@angular/compiler-cli": "^22.3.2",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^24.19.4",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
     "typescript": "~6.0.3"
   }
 }
