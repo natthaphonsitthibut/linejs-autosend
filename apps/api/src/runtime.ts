@@ -11,7 +11,8 @@ export function dataDir() {
   return directory;
 }
 export function lineGateway() {
-  if (process.env.LINE_FAKE === '1') return new FakeLineGateway();
+  if (process.env.LINE_FAKE === '1')
+    return new FakeLineGateway({ stepMs: Number(process.env.LINE_FAKE_STEP_MS) || 1500 });
   const profile = profilePath(dataDir());
   return new LinejsGateway(cliInvoke(profile), cliSpawn(profile));
 }
