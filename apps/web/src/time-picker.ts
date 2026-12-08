@@ -144,7 +144,7 @@ export class TimePicker {
     if (step !== undefined) {
       event.preventDefault();
       const next = values[(now + step + values.length) % values.length];
-      this.pick(col, next);
+      if (next !== undefined) this.pick(col, next);
       const list = event.currentTarget as HTMLElement;
       requestAnimationFrame(() =>
         list

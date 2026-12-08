@@ -31,6 +31,7 @@ const thaiDate = new Intl.DateTimeFormat('th-TH', {
 });
 const thaiWeekday = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long' });
 export const placeholders = ['เลขที่', 'วันที่', 'วัน', 'เวลา', 'รอบ', 'กลุ่ม'] as const;
+type Placeholder = (typeof placeholders)[number];
 /** Ticket number unique per round occurrence and group position, e.g. TK-20261208-0800-1-03. */
 export function ticket(scheduleId: number | null, date: string, time: string, position: number) {
   return [
@@ -47,7 +48,7 @@ export function render(
   at: { date: string; time: string; schedule: string; group: string; ticket: string },
 ) {
   const day = new Date(at.date + 'T12:00:00+07:00');
-  const values: Record<string, string> = {
+  const values: Record<Placeholder, string> = {
     เลขที่: at.ticket,
     วันที่: thaiDate.format(day),
     วัน: thaiWeekday.format(day),
@@ -55,7 +56,7 @@ export function render(
     รอบ: at.schedule,
     กลุ่ม: at.group,
   };
-  return message.replace(/\{(เลขที่|วันที่|วัน|เวลา|รอบ|กลุ่ม)\}/g, (_, key: string) => values[key]);
+  return message.replace(/\{(เลขที่|วันที่|วัน|เวลา|รอบ|กลุ่ม)\}/g, (_, key: Placeholder) => values[key]);
 }
 
 const bangkok = new Intl.DateTimeFormat('en-CA', {
@@ -69,8 +70,9 @@ const bangkok = new Intl.DateTimeFormat('en-CA', {
 });
 /** Bangkok calendar date and time for an instant. */
 export function bangkokParts(now: Date) {
-  const p = Object.fromEntries(bangkok.formatToParts(now).map((x) => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+  const parts = bangkok.formatToParts(now);
+  const p = (type: Intl.DateTimeFormatPartTypes) => parts.find((x) => x.type === type)?.value ?? '';
+  return { date: `${p('year')}-${p('month')}-${p('day')}`, time: `${p('hour')}:${p('minute')}` };
 }
 export function weekday(date: string) {
   return new Date(date + 'T12:00:00+07:00').getUTCDay();

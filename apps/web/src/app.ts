@@ -99,7 +99,7 @@ export class App implements OnInit, OnDestroy {
     const s = this.loginLeft() ?? 0;
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   });
-  private ticker?: ReturnType<typeof setInterval>;
+  private ticker?: ReturnType<typeof setInterval> | undefined;
   readonly loginStep = computed(
     () => ({ starting: 1, scan: 1, pin: 2, done: 3, failed: 0, idle: 0 })[this.login().step],
   );
@@ -138,7 +138,7 @@ export class App implements OnInit, OnDestroy {
     // No slide on the first placement; animate every move after that.
     if (!('ready' in bar.dataset))
       requestAnimationFrame(() => {
-        bar.dataset.ready = '1';
+        bar.dataset['ready'] = '1';
       });
   }
 

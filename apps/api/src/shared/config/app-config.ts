@@ -1,4 +1,17 @@
 import { resolve } from 'node:path';
+import { z } from 'zod';
+
+/** The environment the app reads, checked once at startup: a bad value stops the server with its name. */
+const env = z.object({
+  DATABASE_URL: z.string({ error: 'DATABASE_URL is required (see .env.example)' }).min(1),
+  PORT: z.coerce.number().int().min(0).max(65535).default(4314),
+  WEB_DIR: z.string().optional(),
+  DATA_DIR: z.string().default('runtime'),
+  LINE_FAKE: z.string().optional(),
+  LINE_FAKE_STEP_MS: z.coerce.number().int().positive().default(1500),
+  HOME: z.string().optional(),
+  PATH: z.string().optional(),
+});
 
 /** Everything the app reads from the environment, read once at startup. Nothing else reads process.env. */
 export class AppConfig {
@@ -11,20 +24,24 @@ export class AppConfig {
     readonly lineFake: boolean,
     readonly lineFakeStepMs: number,
     /** The few variables the LINE CLI child process needs (it gets nothing else). */
-    readonly cliEnv: { HOME?: string; PATH?: string },
+    readonly cliEnv: { HOME?: string | undefined; PATH?: string | undefined },
   ) {}
 
-  static fromEnv(env: NodeJS.ProcessEnv = process.env): AppConfig {
-    const databaseUrl = env.DATABASE_URL;
-    if (!databaseUrl) throw new Error('DATABASE_URL is required (see .env.example)');
+  static fromEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
+    const parsed = env.safeParse(source);
+    if (!parsed.success) {
+      const problems = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+      throw new Error(`Invalid environment: ${problems}`);
+    }
+    const e = parsed.data;
     return new AppConfig(
-      databaseUrl,
-      Number(env.PORT ?? 4314),
-      resolve(env.WEB_DIR ?? resolve(import.meta.dirname, '../../../../web/dist/browser')),
-      resolve(env.DATA_DIR ?? 'runtime'),
-      env.LINE_FAKE === '1',
-      Number(env.LINE_FAKE_STEP_MS) || 1500,
-      { HOME: env.HOME, PATH: env.PATH },
+      e.DATABASE_URL,
+      e.PORT,
+      resolve(e.WEB_DIR ?? resolve(import.meta.dirname, '../../../../web/dist/browser')),
+      resolve(e.DATA_DIR),
+      e.LINE_FAKE === '1',
+      e.LINE_FAKE_STEP_MS,
+      { HOME: e.HOME, PATH: e.PATH },
     );
   }
 }

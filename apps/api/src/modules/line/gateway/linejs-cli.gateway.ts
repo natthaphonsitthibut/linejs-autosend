@@ -3,6 +3,7 @@ import { ChildProcess, execFile, spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { z } from 'zod';
 import { type Account, type Group, isGroupId, type LoginState } from '#modules/line/model/account.js';
 import { BeforeSendError } from '#modules/line/model/line.errors.js';
 import { LineGateway } from '#modules/line/port/line-gateway.port.js';
@@ -14,8 +15,8 @@ export type Spawn = (args: string[]) => ChildProcess;
 export const cliPath = () => fileURLToPath(import.meta.resolve('@evex-dev/linejs-cli/dist/line.mjs'));
 /** The CLI process gets only HOME and PATH. Its output carries session data, so it is parsed here and never logged. */
 export interface CliEnv {
-  HOME?: string;
-  PATH?: string;
+  HOME?: string | undefined;
+  PATH?: string | undefined;
 }
 const childEnv = (env: CliEnv) => ({ ...env, LINEJS_NONINTERACTIVE: '1', NO_COLOR: '1' });
 /**
@@ -64,11 +65,12 @@ export function readLoginOutput(text: string): { qr?: boolean[][]; url?: string;
       if (url?.startsWith('https://')) {
         result.url = url;
         let end = i - 1;
-        while (end >= 0 && !lines[end].trim()) end--;
+        while (end >= 0 && !lines[end]?.trim()) end--;
         let start = end;
-        while (start >= 0 && lines[start].trim() && /^[█ ]+$/.test(lines[start])) start--;
-        result.qr = qrGrid(lines.slice(start + 1, end + 1));
-        result.pin = undefined;
+        while (start >= 0 && /^[█ ]+$/.test(lines[start] ?? '') && lines[start]?.trim()) start--;
+        const qr = qrGrid(lines.slice(start + 1, end + 1));
+        if (qr) result.qr = qr;
+        delete result.pin;
       }
     }
     if (line.includes('Enter this PIN in the LINE app')) {
@@ -86,18 +88,31 @@ function qrGrid(rows: string[]): boolean[][] | undefined {
   );
   const filledRows = grid.map((row, y) => (row.includes(true) ? y : -1)).filter((y) => y >= 0);
   const cols = grid.flatMap((row) => row.map((on, x) => (on ? x : -1)).filter((x) => x >= 0));
-  if (!filledRows.length) return undefined;
-  const [top, bottom, left, right] = [
-    filledRows[0],
-    filledRows[filledRows.length - 1],
-    Math.min(...cols),
-    Math.max(...cols),
-  ];
+  const top = filledRows.at(0);
+  const bottom = filledRows.at(-1);
+  if (top === undefined || bottom === undefined) return undefined;
+  const [left, right] = [Math.min(...cols), Math.max(...cols)];
   return grid.slice(top, bottom + 1).map((row) => row.slice(left, right + 1));
 }
-function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-}
+/*
+ * What the CLI prints, read leniently: a field of the wrong type counts as missing, never as a crash. Only the
+ * fields used here are read; everything else in the CLI's output (tokens, phone, e-mail) is dropped on parse.
+ */
+const someText = z.string().optional().catch(undefined);
+const flag = z.boolean().optional().catch(undefined);
+const cliError = z.object({ error: z.object({ code: z.string(), message: someText }) });
+const authStatus = z.object({ authenticated: flag, verified: flag, displayName: someText, mid: someText });
+const profile = z.object({ picturePath: someText });
+const chatList = z.object({
+  chats: z.array(z.object({ mid: z.unknown(), name: z.unknown() })).catch([]),
+});
+const loginDone = z.object({ account: z.object({ displayName: someText }).catch({}) });
+const sendReceipt = z.object({ ok: z.literal(true), message: z.object({ id: z.string(), to: z.string() }) });
+/** Parsed output, or null when it does not have the expected shape. */
+const read = <S extends z.ZodType>(schema: S, value: unknown): z.output<S> | null => {
+  const result = schema.safeParse(value);
+  return result.success ? result.data : null;
+};
 /**
  * The CLI prints failures to stderr as one JSON line: {"error":{"code","message"}}. Returns a reason fit for the
  * owner's screen, with URLs and anything token-like removed (the QR URL and tokens are session data).
@@ -107,22 +122,24 @@ export function loginFailure(stderr: string): string {
     .split('\n')
     .reverse()
     .find((l) => l.trim().startsWith('{"error"'));
-  const error = record(record(line ? safeJson(line.trim()) : null).error);
-  const code = typeof error.code === 'string' ? error.code : null;
-  const message =
-    typeof error.message === 'string'
-      ? error.message
-          .replace(/https?:\/\/\S+/g, '[url]')
-          .replace(/[A-Za-z0-9+/=_.-]{32,}/g, '[…]')
-          .slice(0, 300)
-      : '';
+  const error = read(cliError, line ? safeJson(line.trim()) : null)?.error;
+  const code = error?.code ?? null;
+  const message = (error?.message ?? '')
+    .replace(/https?:\/\/\S+/g, '[url]')
+    .replace(/[A-Za-z0-9+/=_.-]{32,}/g, '[…]')
+    .slice(0, 300);
   if (!code) return 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ โปรดลองอีกครั้ง';
   return 'เชื่อมต่อบัญชี LINE ไม่สำเร็จ (' + code + (message ? ': ' + message : '') + ')';
 }
 
 export class LinejsGateway extends LineGateway implements OnApplicationShutdown {
   private queue: Promise<unknown> = Promise.resolve();
-  private login: { state: LoginState; child?: ChildProcess; timer?: NodeJS.Timeout; expiresAt?: string } = {
+  private login: {
+    state: LoginState;
+    child?: ChildProcess | undefined;
+    timer?: NodeJS.Timeout;
+    expiresAt?: string;
+  } = {
     state: { step: 'idle' },
   };
 
@@ -148,8 +165,7 @@ export class LinejsGateway extends LineGateway implements OnApplicationShutdown 
     let url: string | null = null;
     try {
       // Only the picture path is kept: the cached profile also holds phone and e-mail, which never leave here.
-      const profile = record(await this.serial(() => this.invoke(['profile', 'get'])));
-      const path = typeof profile.picturePath === 'string' ? profile.picturePath : null;
+      const path = read(profile, await this.serial(() => this.invoke(['profile', 'get'])))?.picturePath;
       if (path && /^\/[\w-][\w\-./]*$/.test(path) && !path.includes('..'))
         url = `https://profile.line-scdn.net${path}/preview`;
     } catch {
@@ -162,10 +178,10 @@ export class LinejsGateway extends LineGateway implements OnApplicationShutdown 
   async account(): Promise<Account> {
     try {
       // Reads the saved profile only (no network, no counter), so it may run beside a login in progress.
-      const status = record(await this.invoke(['auth', 'status']));
-      const name = typeof status.displayName === 'string' ? status.displayName : null;
-      const loggedIn = status.authenticated === true;
-      const mid = typeof status.mid === 'string' ? status.mid : '';
+      const status = read(authStatus, await this.invoke(['auth', 'status']));
+      const name = status?.displayName ?? null;
+      const loggedIn = status?.authenticated === true;
+      const mid = status?.mid ?? '';
       return { loggedIn, displayName: name, pictureUrl: loggedIn && mid ? await this.pictureUrl(mid) : null };
     } catch {
       return { loggedIn: false, displayName: null, pictureUrl: null };
@@ -207,10 +223,9 @@ export class LinejsGateway extends LineGateway implements OnApplicationShutdown 
             clearTimeout(this.login.timer);
             if (this.login.state.step !== 'failed') {
               if (code === 0) {
-                const account = record(record(safeJson(stdout)).account);
                 this.login.state = {
                   step: 'done',
-                  displayName: typeof account.displayName === 'string' ? account.displayName : null,
+                  displayName: read(loginDone, safeJson(stdout))?.account.displayName ?? null,
                 };
               } else {
                 this.login.state = { step: 'failed', reason: loginFailure(stderr) };
@@ -246,41 +261,34 @@ export class LinejsGateway extends LineGateway implements OnApplicationShutdown 
   }
 
   async groups(): Promise<Group[]> {
-    const result = record(await this.serial(() => this.invoke(['chats', 'list'])));
-    const chats = Array.isArray(result.chats) ? result.chats.map(record) : [];
+    const chats = read(chatList, await this.serial(() => this.invoke(['chats', 'list'])))?.chats ?? [];
     return chats
-      .filter((c) => isGroupId(c.mid))
-      .map((c) => ({
-        id: c.mid as string,
-        name: typeof c.name === 'string' && c.name ? c.name : (c.mid as string),
-      }))
+      .flatMap((c) =>
+        isGroupId(c.mid) ? [{ id: c.mid, name: typeof c.name === 'string' && c.name ? c.name : c.mid }] : [],
+      )
       .sort((a, b) => a.name.localeCompare(b.name, 'th'));
   }
 
   async verify() {
-    let status: Record<string, unknown>;
+    let status: z.output<typeof authStatus> | null;
     try {
-      status = record(await this.serial(() => this.invoke(['auth', 'status', '--verify'])));
+      status = read(authStatus, await this.serial(() => this.invoke(['auth', 'status', '--verify'])));
     } catch {
       throw new BeforeSendError('session');
     }
-    if (status.verified !== true || status.authenticated !== true) throw new BeforeSendError('session');
+    if (status?.verified !== true || status.authenticated !== true) throw new BeforeSendError('session');
   }
 
   async send(groupId: string, text: string) {
     if (!isGroupId(groupId) || !text) throw new BeforeSendError('input');
     // `--text=` keeps a message that starts with "-" from being read as an option.
-    const result = record(await this.serial(() => this.invoke(['chats', 'send', groupId, '--text=' + text])));
-    const message = record(result.message);
-    if (
-      result.ok !== true ||
-      message.to !== groupId ||
-      typeof message.id !== 'string' ||
-      !message.id.trim()
-    ) {
-      throw new Error('receipt');
-    }
-    return message.id;
+    const receipt = read(
+      sendReceipt,
+      await this.serial(() => this.invoke(['chats', 'send', groupId, '--text=' + text])),
+    );
+    // No receipt for this group: the command ran, so the message may have gone out (outcome unknown).
+    if (receipt?.message.to !== groupId || !receipt.message.id.trim()) throw new Error('receipt');
+    return receipt.message.id;
   }
 
   /** A login in progress is stopped with the server, so no CLI process outlives it. */
