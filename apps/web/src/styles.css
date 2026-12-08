@@ -507,6 +507,8 @@ ng-icon {
 /* ───────── Page ───────── */
 .page {
   padding-block: 28px 64px;
+  /* Tab content slides in sideways; clip it so the page never grows a horizontal scrollbar mid-slide. */
+  overflow-x: clip;
   display: grid;
   gap: 20px;
 }
