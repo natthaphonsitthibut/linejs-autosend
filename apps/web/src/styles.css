@@ -83,6 +83,7 @@
   --shadow-inset-line: inset 0 0 0 1px var(--line-2);
   --shadow-inset-strong: inset 0 0 0 1px var(--ink-3);
   --shadow-thumb: 0 1px 2px oklch(0.2 0.02 272 / 0.25);
+  --shadow-pop: 0 1px 2px oklch(0.2 0.02 272 / 0.06), 0 8px 24px -6px oklch(0.2 0.02 272 / 0.16);
   --shadow-card: 0 1px 2px oklch(0.2 0.02 272 / 0.04), 0 1px 1px oklch(0.2 0.02 272 / 0.02);
   /* Below this width tables turn into one card per row. */
   --breakpoint-wide: 56.25rem;
@@ -1642,28 +1643,6 @@
     align-self: center;
     color: var(--ink-2);
     --ng-icon__size: 18px;
-  }
-  .tp-panel {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(100% + 6px);
-    z-index: var(--z-popover);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-pop);
-    padding: 12px;
-    display: grid;
-    gap: 12px;
-    transform-origin: top center;
-    transition:
-      opacity var(--mid) var(--ease),
-      transform var(--mid) var(--ease);
-    @starting-style {
-      opacity: 0;
-      transform: translateY(-4px) scale(0.98);
-    }
   }
   .tp-columns {
     position: relative;
