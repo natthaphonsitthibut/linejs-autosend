@@ -299,7 +299,7 @@ tr.fresh { animation: fresh 2.4s var(--ease); }
 .connect-title { display: flex; align-items: center; gap: 10px; }
 .line-badge { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--line-green); color: #fff; }
 .line-badge ng-icon { --ng-icon__size: 17px; }
-.connect-media { width: 232px; height: 232px; display: grid; place-items: center; }
+.connect-media { min-width: 232px; height: 232px; display: grid; place-items: center; }
 .qr-frame {
   width: 232px; aspect-ratio: 1; padding: 10px; border-radius: 12px; background: #fff;
   box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px oklch(0.2 0.02 272 / 0.06);
@@ -311,16 +311,25 @@ tr.fresh { animation: fresh 2.4s var(--ease); }
 @media (max-width: 520px) { .connect-copy { height: 8.25rem; } }
 .lead { font-size: 1rem; font-weight: 500; color: var(--ink); }
 .pin-frame {
-  width: 232px; height: 232px; display: grid; place-items: center; border-radius: 12px; background: var(--accent-soft);
+  width: min(360px, calc(100vw - 80px)); height: 232px; display: grid; place-items: center; align-content: center; gap: 14px;
+  border-radius: 12px; background: var(--sunken);
   transition: opacity var(--mid) var(--ease), transform var(--mid) var(--ease);
-  @starting-style { opacity: 0; transform: scale(0.97); }
+  @starting-style { opacity: 0; transform: scale(0.98); }
 }
-.pin {
-  font-family: var(--mono); font-size: 2.5rem; font-weight: 500; letter-spacing: 0.16em; padding-left: 0.16em;
-  color: var(--accent); font-variant-numeric: tabular-nums;
+.pin-label { font-size: 0.8125rem; font-weight: 500; color: var(--ink-2); }
+/* One tile per digit, like the code field it gets typed into. */
+.pin { display: flex; gap: 8px; margin: 0; }
+.digit {
+  width: 44px; height: 58px; display: grid; place-items: center; border-radius: 10px;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 1px 3px oklch(0.2 0.02 272 / 0.08);
+  font-family: var(--mono); font-size: 1.875rem; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums;
   transition: opacity var(--mid) var(--ease), transform var(--mid) var(--ease);
-  @starting-style { opacity: 0; transform: scale(0.96); }
+  @starting-style { opacity: 0; transform: translateY(6px); }
 }
+.digit:nth-child(3) { margin-right: 10px; }
+@media (max-width: 420px) { .digit { width: 38px; height: 52px; font-size: 1.625rem; } .pin { gap: 6px; } }
+.digit:nth-child(2) { transition-delay: 30ms; } .digit:nth-child(3) { transition-delay: 60ms; }
+.digit:nth-child(4) { transition-delay: 90ms; } .digit:nth-child(5) { transition-delay: 120ms; } .digit:nth-child(6) { transition-delay: 150ms; }
 .connect-error { justify-content: center; gap: 8px; }
 .countdown { display: grid; gap: 6px; justify-items: center; width: 232px; height: 2.6rem; align-content: start; font-size: 0.8125rem; color: var(--ink-2); }
 .countdown .mono { color: var(--ink); font-weight: 500; }

@@ -87,7 +87,12 @@
           @if (l.step === 'scan') {
             <div class="qr-frame" [class.expiring]="(loginLeft() ?? 999) <= 30"><app-qr [grid]="l.qr" /></div>
           } @else if (l.step === 'pin') {
-            <div class="pin-frame"><p class="pin" aria-label="รหัส PIN">{{ l.pin }}</p></div>
+            <div class="pin-frame">
+              <span class="pin-label">รหัส PIN</span>
+              <p class="pin" [attr.aria-label]="'รหัส PIN ' + l.pin.split('').join(' ')">
+                @for (d of l.pin.split(''); track $index) { <span class="digit" aria-hidden="true">{{ d }}</span> }
+              </p>
+            </div>
           } @else {
             <div class="qr-frame skeleton" aria-hidden="true"></div>
           }
@@ -95,7 +100,7 @@
 
         <div class="countdown" [class.expiring]="(loginLeft() ?? 999) <= 30">
           @if (loginLeft() !== null) {
-            <span>{{ l.step === 'pin' ? 'รหัส PIN' : 'คิวอาร์โค้ด' }}หมดอายุใน <span class="mono">{{ loginClock() }}</span> นาที</span>
+            <span>{{ l.step === 'pin' ? 'รหัส PIN ' : 'คิวอาร์โค้ด' }}หมดอายุใน <span class="mono">{{ loginClock() }}</span> นาที</span>
             <span class="meter" aria-hidden="true"><span [style.transform]="'scaleX(' + (loginLeft() ?? 0) / loginTotal + ')'"></span></span>
           } @else {
             <span role="status">กำลังขอคิวอาร์โค้ดจาก LINE</span>
