@@ -11,7 +11,9 @@ import { NgIcon } from '@ng-icons/core';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSwitch } from '@spartan-ng/helm/switch';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
+import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { icons } from './icons';
 import { GroupCombobox } from './group-combobox';
 import { TimePicker } from './time-picker';
@@ -23,7 +25,17 @@ type Draft = Target & { preview: string | null; confirming: boolean; note: strin
 @Component({
   selector: 'app-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIcon, TimePicker, GroupCombobox, HlmButton, HlmInput, HlmLabel, HlmTextarea],
+  imports: [
+    NgIcon,
+    TimePicker,
+    GroupCombobox,
+    HlmButton,
+    HlmInput,
+    HlmLabel,
+    HlmTextarea,
+    HlmSwitch,
+    HlmToggleGroupImports,
+  ],
   viewProviders: [icons],
   templateUrl: './editor.html',
 })
@@ -61,14 +73,8 @@ export class Editor implements OnInit {
     this.targets.set(s.targets.map((t) => ({ ...t, preview: null, confirming: false, note: '' })));
   }
 
-  toggleDay(day: number) {
-    this.days.update((ds) => (ds.includes(day) ? ds.filter((d) => d !== day) : [...ds, day]));
-  }
   setDays(days: number[]) {
     this.days.set(days);
-  }
-  hasDay(day: number) {
-    return this.days().includes(day);
   }
   togglePreview(i: number) {
     if (this.targets()[i]?.preview) this.edit(i, { preview: null });
