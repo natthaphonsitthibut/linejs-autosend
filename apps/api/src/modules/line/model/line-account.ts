@@ -12,6 +12,13 @@ export interface Connector {
   userId: number;
   email: string;
 }
+/** A team member acting on an account. */
+export interface AccountActor extends Connector {
+  role: 'owner' | 'editor' | 'viewer';
+}
+/** The owner, or whoever connected the account, may end or replace its connection. */
+export const handles = (actor: AccountActor, account: LineAccount) =>
+  actor.role === 'owner' || account.connectedBy?.userId === actor.userId;
 export const accountNameMax = 80;
 /** The name of a team's n-th account when none is given. */
 export const defaultAccountName = (n: number) => `บัญชี LINE ${n}`;
