@@ -5,7 +5,7 @@ const copy = <T>(value: T): T => structuredClone(value);
 
 /** Same behaviour as the Postgres journal, for service tests. */
 export class InMemoryDeliveryJournal extends DeliveryJournal {
-  private rows: Delivery[] = [];
+  private rows: (Delivery & { workspaceId: number })[] = [];
   private next = 1;
   async claim(c: Claim) {
     const now = new Date().toISOString();
@@ -40,18 +40,23 @@ export class InMemoryDeliveryJournal extends DeliveryJournal {
   async started(runKey: string) {
     return this.rows.some((r) => r.runKey === runKey);
   }
-  async get(id: number) {
-    return copy(this.rows.find((r) => r.id === id) ?? null);
+  async get(workspaceId: number, id: number) {
+    const r = this.rows.find((x) => x.id === id && x.workspaceId === workspaceId);
+    return r ? view(r) : null;
   }
-  async recent(limit: number) {
-    return copy([...this.rows].reverse().slice(0, limit));
+  async recent(workspaceId: number, limit: number) {
+    return [...this.rows]
+      .reverse()
+      .filter((r) => r.workspaceId === workspaceId)
+      .slice(0, limit)
+      .map(view);
   }
-  async check(id: number, arrived: boolean, note: string) {
-    const r = this.rows.find((x) => x.id === id && x.status === 'unknown');
+  async check(workspaceId: number, id: number, arrived: boolean, note: string) {
+    const r = this.rows.find((x) => x.id === id && x.workspaceId === workspaceId && x.status === 'unknown');
     if (!r) return null;
     const now = new Date().toISOString();
     Object.assign(r, { status: arrived ? 'sent' : 'failed', note, checkedAt: now, updatedAt: now });
-    return copy(r);
+    return view(r);
   }
   async settleInterrupted() {
     const stuck = this.rows.filter((r) => r.status === 'sending');
@@ -65,3 +70,5 @@ export class InMemoryDeliveryJournal extends DeliveryJournal {
     return stuck.length;
   }
 }
+/** A row as the journal returns it: without its team (the caller named it). */
+const view = ({ workspaceId: _team, ...row }: Delivery & { workspaceId: number }): Delivery => copy(row);

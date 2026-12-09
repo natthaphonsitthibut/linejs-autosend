@@ -8,7 +8,7 @@
         <span hlmSkeleton class="line-skeleton" aria-hidden="true"></span> }
       </p>
     </div>
-    @if (schedules()?.length) {
+    @if (schedules()?.length && canEdit()) {
     <button type="button" hlmBtn variant="default" (click)="edit('new')">
       <ng-icon name="lucidePlus" />เพิ่มรอบการส่ง
     </button>
@@ -41,9 +41,13 @@
         <strong>สร้างรอบการส่ง</strong>
         <span>กำหนดเวลา วันที่ส่ง กลุ่มปลายทาง และข้อความของแต่ละกลุ่ม</span>
         <div class="start-action">
+          @if (canEdit()) {
           <button type="button" hlmBtn variant="default" size="sm" (click)="edit('new')">
             <ng-icon name="lucidePlus" />เพิ่มรอบการส่ง
           </button>
+          } @else {
+          <span class="muted text-sm">ผู้ดูสร้างรอบการส่งไม่ได้</span>
+          }
         </div>
       </li>
       <li>
@@ -96,6 +100,7 @@
           </td>
           <td hlmTd data-label="ใช้งาน">
             <hlm-switch
+              [disabled]="!canEdit()"
               [checked]="s.enabled"
               (checkedChange)="toggle(s)"
               [aria-label]="'เปิดใช้งานรอบการส่ง ' + s.name"
@@ -118,7 +123,7 @@
                 ยกเลิก
               </button>
             </div>
-            }
+            } @if (canEdit()) {
             <button type="button" hlmBtn size="sm" (click)="edit(s)">
               <ng-icon name="lucidePencil" />แก้ไข
             </button>
@@ -143,6 +148,7 @@
             >
               <ng-icon name="lucideTrash2" />
             </button>
+            }
           </td>
         </tr>
         }

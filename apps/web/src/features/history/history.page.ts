@@ -7,6 +7,7 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { type Delivery, formatStamp, sessionEventLabel, statusLabel } from '../../api';
 import { ConsoleStore } from '../../core/state/console.store';
+import { TeamStore } from '../../core/state/team.store';
 import { icons } from '../../icons';
 
 /** /history: what was sent to each group and how it went, and when the LINE account connected or dropped. */
@@ -31,6 +32,8 @@ export class HistoryPage {
   readonly refreshing = this.store.refreshing;
   readonly loggedIn = this.store.loggedIn;
   readonly loadError = this.store.loadError;
+  /** Viewers read the history; sending again and settling deliveries are for owners and editors. */
+  readonly canEdit = inject(TeamStore).canEdit;
   readonly confirm = this.store.confirm;
   /** The delivery whose message is shown. */
   readonly opened = signal<number | null>(null);

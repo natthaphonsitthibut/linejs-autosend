@@ -29,13 +29,14 @@ export class TypeOrmDeliveryJournal extends DeliveryJournal {
     // Committed before any I/O; the unique key decides between concurrent callers.
     // Raw SQL: TypeORM's upsert cannot express "update only when the earlier attempt failed".
     const rows: unknown[] = await this.db.query(
-      `INSERT INTO deliveries (run_key, schedule_id, schedule_name, trigger, group_id, group_name, body, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'sending')
+      `INSERT INTO deliveries
+         (run_key, schedule_id, schedule_name, trigger, group_id, group_name, body, status, workspace_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'sending', $8)
        ON CONFLICT (run_key, group_id) DO UPDATE
          SET status = 'sending', body = EXCLUDED.body, note = NULL, checked_at = NULL, updated_at = now()
          WHERE deliveries.status = 'failed'
        RETURNING id`,
-      [c.runKey, c.scheduleId, c.scheduleName, c.trigger, c.groupId, c.groupName, c.body],
+      [c.runKey, c.scheduleId, c.scheduleName, c.trigger, c.groupId, c.groupName, c.body, c.workspaceId],
     );
     return rows.length === 1;
   }
@@ -55,24 +56,34 @@ export class TypeOrmDeliveryJournal extends DeliveryJournal {
   async started(runKey: string) {
     return this.db.manager.existsBy(DeliveryEntity, { runKey });
   }
-  async get(id: number) {
-    const row = await this.db.manager.findOneBy(DeliveryEntity, { id: String(id) });
+  async get(workspaceId: number, id: number) {
+    const row = await this.db.manager.findOneBy(DeliveryEntity, {
+      id: String(id),
+      workspaceId: String(workspaceId),
+    });
     return row ? toDelivery(row) : null;
   }
-  async recent(limit: number) {
-    return (await this.db.manager.find(DeliveryEntity, { order: { id: 'DESC' }, take: limit })).map(
-      toDelivery,
-    );
+  async recent(workspaceId: number, limit: number) {
+    const rows = await this.db.manager.find(DeliveryEntity, {
+      where: { workspaceId: String(workspaceId) },
+      order: { id: 'DESC' },
+      take: limit,
+    });
+    return rows.map(toDelivery);
   }
-  async check(id: number, arrived: boolean, note: string) {
+  async check(workspaceId: number, id: number, arrived: boolean, note: string) {
     // One conditional UPDATE: of two owners settling the same row at once, only the first still finds it unknown.
     const result = await this.db
       .createQueryBuilder()
       .update(DeliveryEntity)
       .set({ status: arrived ? 'sent' : 'failed', note, checkedAt: () => 'now()', updatedAt: () => 'now()' })
-      .where('id = :id AND status = :unknown', { id, unknown: 'unknown' })
+      .where('id = :id AND workspace_id = :workspaceId AND status = :unknown', {
+        id,
+        workspaceId,
+        unknown: 'unknown',
+      })
       .execute();
-    return result.affected ? this.get(id) : null;
+    return result.affected ? this.get(workspaceId, id) : null;
   }
   async settleInterrupted() {
     const r = await this.db.manager.update(

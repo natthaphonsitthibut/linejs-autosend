@@ -62,16 +62,20 @@ function contract() {
     await ok(await api.get('/api/line/status'), 200, accountStatusResponse);
     await ok(await api.get('/api/line/groups'), 200, groupsResponse);
     await ok(await api.post('/api/line/check'), 200, sessionStateResponse);
-    const s = await ok(await api.post('/api/schedules', input()), 201, scheduleResponse);
-    await ok(await api.put(`/api/schedules/${s.id}`, input()), 200, scheduleResponse);
-    await ok(await api.get('/api/schedules'), 200, schedulesResponse);
-    await ok(await api.post(`/api/schedules/${s.id}/send`), 202, sendResultResponse);
-    await ok(await api.post('/api/test-send', { groupId: group(1), message: 'hi' }), 202, sendResultResponse);
+    const s = await ok(await api.post(api.w('/schedules'), input()), 201, scheduleResponse);
+    await ok(await api.put(api.w(`/schedules/${s.id}`), input()), 200, scheduleResponse);
+    await ok(await api.get(api.w('/schedules')), 200, schedulesResponse);
+    await ok(await api.post(api.w(`/schedules/${s.id}/send`)), 202, sendResultResponse);
+    await ok(
+      await api.post(api.w('/test-send'), { groupId: group(1), message: 'hi' }),
+      202,
+      sendResultResponse,
+    );
     await ok(await api.post('/api/preview', { groupId: group(1), message: 'hi' }), 200, previewResponse);
     await until(async () =>
-      (await (await api.get('/api/deliveries')).json()).every((d) => d.status === 'sent'),
+      (await (await api.get(api.w('/deliveries'))).json()).every((d) => d.status === 'sent'),
     );
-    await ok(await api.get('/api/deliveries'), 200, deliveriesResponse);
+    await ok(await api.get(api.w('/deliveries')), 200, deliveriesResponse);
     await ok(await api.get('/api/line/sessions'), 200, sessionEventsResponse);
   });
 
@@ -123,13 +127,13 @@ function contract() {
 
   test('a test send without a round name is recorded as a test send', async () => {
     await api.connect();
-    await api.post('/api/test-send', { groupId: group(1), message: 'hi', scheduleName: '  ' });
-    await until(async () => (await (await api.get('/api/deliveries')).json())[0]?.status === 'sent');
-    assert.equal((await (await api.get('/api/deliveries')).json())[0].scheduleName, 'การส่งทดสอบ');
+    await api.post(api.w('/test-send'), { groupId: group(1), message: 'hi', scheduleName: '  ' });
+    await until(async () => (await (await api.get(api.w('/deliveries'))).json())[0]?.status === 'sent');
+    assert.equal((await (await api.get(api.w('/deliveries'))).json())[0].scheduleName, 'การส่งทดสอบ');
   });
 
   test('history limit outside 1–500 is a bad request', async () => {
-    assert.deepEqual(await failure(await api.get('/api/deliveries?limit=0')), {
+    assert.deepEqual(await failure(await api.get(api.w('/deliveries?limit=0'))), {
       status: 400,
       code: 'BAD_REQUEST',
       message: 'คำขอไม่ถูกต้อง',
@@ -145,71 +149,71 @@ function contract() {
   });
 
   test('rounds: create, list, edit, delete', async () => {
-    const created = await api.post('/api/schedules', input());
+    const created = await api.post(api.w('/schedules'), input());
     assert.equal(created.status, 201);
     const s = await created.json();
     assert.equal(s.name, 'รอบเช้า');
     assert.equal(typeof s.nextRun, 'string');
     assert.deepEqual(
-      (await (await api.get('/api/schedules')).json()).map((x) => x.id),
+      (await (await api.get(api.w('/schedules'))).json()).map((x) => x.id),
       [s.id],
     );
-    const edited = await api.put(`/api/schedules/${s.id}`, input({ name: 'รอบบ่าย', enabled: false }));
+    const edited = await api.put(api.w(`/schedules/${s.id}`), input({ name: 'รอบบ่าย', enabled: false }));
     assert.equal(edited.status, 200);
     assert.deepEqual([(await edited.json()).name, s.id], ['รอบบ่าย', s.id]);
-    assert.equal((await api.del(`/api/schedules/${s.id}`)).status, 204);
-    assert.deepEqual(await (await api.get('/api/schedules')).json(), []);
+    assert.equal((await api.del(api.w(`/schedules/${s.id}`))).status, 204);
+    assert.deepEqual(await (await api.get(api.w('/schedules'))).json(), []);
   });
 
   test('a one-time round: saved with its date, next run on that date; a past date only while switched off', async () => {
     const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
     const ahead = await api.post(
-      '/api/schedules',
+      api.w('/schedules'),
       input({ kind: 'once', date: day(3), time: '09:00', days: [] }),
     );
     assert.equal(ahead.status, 201);
     const saved = scheduleResponse.parse(await ahead.json());
     assert.deepEqual([saved.kind, saved.date, saved.days], ['once', day(3), []]);
     assert.equal(saved.nextRun, new Date(`${day(3)}T09:00:00+07:00`).toISOString());
-    const listed = schedulesResponse.parse(await (await api.get('/api/schedules')).json());
+    const listed = schedulesResponse.parse(await (await api.get(api.w('/schedules'))).json());
     assert.equal(listed.find((r) => r.id === saved.id).date, day(3));
     const past = input({ kind: 'once', date: day(-2), time: '09:00', days: [] });
-    assert.deepEqual(await failure(await api.post('/api/schedules', past)), {
+    assert.deepEqual(await failure(await api.post(api.w('/schedules'), past)), {
       status: 400,
       code: 'INVALID_SCHEDULE',
       message: 'วันเวลาที่เลือกผ่านไปแล้ว โปรดเลือกวันเวลาใหม่ หรือปิดการใช้งานรอบนี้',
     });
-    assert.deepEqual(await failure(await api.put(`/api/schedules/${saved.id}`, past)), {
+    assert.deepEqual(await failure(await api.put(api.w(`/schedules/${saved.id}`), past)), {
       status: 400,
       code: 'INVALID_SCHEDULE',
       message: 'วันเวลาที่เลือกผ่านไปแล้ว โปรดเลือกวันเวลาใหม่ หรือปิดการใช้งานรอบนี้',
     });
-    const off = await api.post('/api/schedules', { ...past, enabled: false });
+    const off = await api.post(api.w('/schedules'), { ...past, enabled: false });
     assert.equal(off.status, 201);
     assert.equal((await off.json()).nextRun, null);
   });
 
   test('rounds: bad input is 400 and a missing round is 404, with a Thai reason', async () => {
-    assert.deepEqual(await failure(await api.post('/api/schedules', input({ name: '' }))), {
+    assert.deepEqual(await failure(await api.post(api.w('/schedules'), input({ name: '' }))), {
       status: 400,
       code: 'INVALID_SCHEDULE',
       message: 'กรุณาระบุชื่อรอบการส่ง ความยาวไม่เกิน 80 ตัวอักษร',
     });
-    assert.deepEqual(await failure(await api.post('/api/schedules', input({ time: '24:00' }))), {
+    assert.deepEqual(await failure(await api.post(api.w('/schedules'), input({ time: '24:00' }))), {
       status: 400,
       code: 'INVALID_SCHEDULE',
       message: 'กรุณาระบุเวลาส่งให้ถูกต้อง',
     });
     const missing = { status: 404, code: 'SCHEDULE_NOT_FOUND', message: 'ไม่พบรอบการส่งที่ระบุ' };
-    assert.deepEqual(await failure(await api.put('/api/schedules/999', input())), missing);
-    assert.deepEqual(await failure(await api.del('/api/schedules/999')), missing);
-    assert.deepEqual(await failure(await api.post('/api/schedules/999/send')), missing);
-    assert.deepEqual(await failure(await api.get('/api/schedules/abc/send')), {
+    assert.deepEqual(await failure(await api.put(api.w('/schedules/999'), input())), missing);
+    assert.deepEqual(await failure(await api.del(api.w('/schedules/999'))), missing);
+    assert.deepEqual(await failure(await api.post(api.w('/schedules/999/send'))), missing);
+    assert.deepEqual(await failure(await api.get(api.w('/schedules/abc/send'))), {
       status: 404,
       code: 'NOT_FOUND',
       message: 'ไม่พบสิ่งที่ร้องขอ',
     });
-    assert.deepEqual(await failure(await api.del('/api/schedules/abc')), {
+    assert.deepEqual(await failure(await api.del(api.w('/schedules/abc'))), {
       status: 400,
       code: 'BAD_REQUEST',
       message: 'คำขอไม่ถูกต้อง',
@@ -252,11 +256,11 @@ function contract() {
 
   test('send now, test send and preview', async () => {
     await api.connect();
-    const s = await (await api.post('/api/schedules', input())).json();
-    const now = await api.post(`/api/schedules/${s.id}/send`);
+    const s = await (await api.post(api.w('/schedules'), input())).json();
+    const now = await api.post(api.w(`/schedules/${s.id}/send`));
     assert.equal(now.status, 202);
     assert.deepEqual(await now.json(), { groups: 3 });
-    const sent = await api.post('/api/test-send', {
+    const sent = await api.post(api.w('/test-send'), {
       groupId: group(4),
       groupName: 'เขต 4',
       message: 'ทดสอบ {กลุ่ม}',
@@ -264,10 +268,10 @@ function contract() {
     });
     assert.deepEqual([sent.status, await sent.json()], [202, { groups: 1 }]);
     await until(async () => {
-      const rows = await (await api.get('/api/deliveries')).json();
+      const rows = await (await api.get(api.w('/deliveries'))).json();
       return rows.length === 4 && rows.every((d) => d.status === 'sent');
     });
-    const rows = await (await api.get('/api/deliveries?limit=1')).json();
+    const rows = await (await api.get(api.w('/deliveries?limit=1'))).json();
     assert.equal(rows.length, 1);
     assert.deepEqual([rows[0].body, rows[0].scheduleName], ['ทดสอบ เขต 4', 'รอบทดสอบ']);
     const preview = await api.post('/api/preview', {
@@ -278,7 +282,7 @@ function contract() {
       time: '08:00',
     });
     assert.deepEqual([preview.status, await preview.json()], [200, { text: 'รอบเช้า 08:00 เขต 1' }]);
-    assert.deepEqual(await failure(await api.post('/api/test-send', { groupId: 'x', message: 'hi' })), {
+    assert.deepEqual(await failure(await api.post(api.w('/test-send'), { groupId: 'x', message: 'hi' })), {
       status: 400,
       code: 'INVALID_MESSAGE',
       message: 'กรุณาเลือกกลุ่มปลายทาง',
@@ -292,23 +296,23 @@ function contract() {
 
   test('a failed delivery can be sent again; a sent one cannot', async () => {
     const s = await (
-      await api.post('/api/schedules', input({ targets: input().targets.slice(0, 1) }))
+      await api.post(api.w('/schedules'), input({ targets: input().targets.slice(0, 1) }))
     ).json();
-    await api.post(`/api/schedules/${s.id}/send`); // not connected: fails before sending
-    await until(async () => (await (await api.get('/api/deliveries')).json())[0]?.status === 'failed');
-    const [failed] = await (await api.get('/api/deliveries')).json();
+    await api.post(api.w(`/schedules/${s.id}/send`)); // not connected: fails before sending
+    await until(async () => (await (await api.get(api.w('/deliveries'))).json())[0]?.status === 'failed');
+    const [failed] = await (await api.get(api.w('/deliveries'))).json();
     assert.equal(failed.note, 'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหลุด');
     await api.connect();
-    const again = await api.post(`/api/deliveries/${failed.id}/resend`);
+    const again = await api.post(api.w(`/deliveries/${failed.id}/resend`));
     assert.deepEqual([again.status, await again.json()], [202, { groups: 1 }]);
-    await until(async () => (await (await api.get('/api/deliveries')).json())[0].status === 'sent');
-    const [sent] = await (await api.get('/api/deliveries')).json();
-    assert.deepEqual(await failure(await api.post(`/api/deliveries/${sent.id}/resend`)), {
+    await until(async () => (await (await api.get(api.w('/deliveries'))).json())[0].status === 'sent');
+    const [sent] = await (await api.get(api.w('/deliveries'))).json();
+    assert.deepEqual(await failure(await api.post(api.w(`/deliveries/${sent.id}/resend`))), {
       status: 409,
       code: 'DELIVERY_NOT_RESENDABLE',
       message: 'รายการนี้ส่งสำเร็จแล้วหรืออยู่ระหว่างการส่ง',
     });
-    assert.deepEqual(await failure(await api.post('/api/deliveries/999/resend')), {
+    assert.deepEqual(await failure(await api.post(api.w('/deliveries/999/resend'))), {
       status: 404,
       code: 'DELIVERY_NOT_FOUND',
       message: 'ไม่พบรายการส่งที่ระบุ',
@@ -316,16 +320,16 @@ function contract() {
   });
 
   test('the owner settles an unconfirmed delivery after checking the group: arrived, or not (then resend)', async () => {
-    const s = await (await api.post('/api/schedules', input())).json();
+    const s = await (await api.post(api.w('/schedules'), input())).json();
     await api.connect();
     api.line.sendError = (id) => (id === group(3) ? null : new Error('no receipt'));
-    await api.post(`/api/schedules/${s.id}/send`);
+    await api.post(api.w(`/schedules/${s.id}/send`));
     await until(async () =>
-      (await (await api.get('/api/deliveries')).json()).every((d) => d.status !== 'sending'),
+      (await (await api.get(api.w('/deliveries'))).json()).every((d) => d.status !== 'sending'),
     );
     api.line.sendError = () => null;
     const rows = Object.fromEntries(
-      (await (await api.get('/api/deliveries')).json()).map((d) => [d.groupId, d]),
+      (await (await api.get(api.w('/deliveries'))).json()).map((d) => [d.groupId, d]),
     );
     const [arrived, missing, sent] = [rows[group(1)], rows[group(2)], rows[group(3)]];
     assert.deepEqual(
@@ -333,7 +337,7 @@ function contract() {
       ['unknown', 'unknown', 'sent', null],
     );
 
-    const ok = await api.post(`/api/deliveries/${arrived.id}/check`, { arrived: true });
+    const ok = await api.post(api.w(`/deliveries/${arrived.id}/check`), { arrived: true });
     assert.equal(ok.status, 200);
     const checked = deliveryResponse.parse(await ok.json());
     assert.equal(checked.status, 'sent');
@@ -342,37 +346,40 @@ function contract() {
     assert.equal(checked.receipt, null);
 
     const no = deliveryResponse.parse(
-      await (await api.post(`/api/deliveries/${missing.id}/check`, { arrived: false })).json(),
+      await (await api.post(api.w(`/deliveries/${missing.id}/check`), { arrived: false })).json(),
     );
     assert.deepEqual([no.status, no.note], ['failed', 'ตรวจสอบในกลุ่มแล้ว: ข้อความไม่ถึงกลุ่ม ส่งอีกครั้งได้']);
-    assert.equal((await api.post(`/api/deliveries/${missing.id}/resend`)).status, 202);
+    assert.equal((await api.post(api.w(`/deliveries/${missing.id}/resend`))).status, 202);
 
     for (const id of [arrived.id, sent.id]) {
-      assert.deepEqual(await failure(await api.post(`/api/deliveries/${id}/check`, { arrived: true })), {
+      assert.deepEqual(await failure(await api.post(api.w(`/deliveries/${id}/check`), { arrived: true })), {
         status: 409,
         code: 'DELIVERY_NOT_CHECKABLE',
         message: 'ยืนยันผลได้เฉพาะรายการที่รอตรวจสอบ',
       });
     }
-    assert.deepEqual(await failure(await api.post('/api/deliveries/999/check', { arrived: true })), {
+    assert.deepEqual(await failure(await api.post(api.w('/deliveries/999/check'), { arrived: true })), {
       status: 404,
       code: 'DELIVERY_NOT_FOUND',
       message: 'ไม่พบรายการส่งที่ระบุ',
     });
     for (const body of [{}, { arrived: 'yes' }, { arrived: true, extra: 1 }]) {
-      assert.equal((await failure(await api.post(`/api/deliveries/${missing.id}/check`, body))).status, 400);
+      assert.equal(
+        (await failure(await api.post(api.w(`/deliveries/${missing.id}/check`), body))).status,
+        400,
+      );
     }
   });
 
   test('the event stream says what changed, never the data', async () => {
     const seen = await api.events(async () => {
-      await api.post('/api/schedules', input());
+      await api.post(api.w('/schedules'), input());
     }, 'schedules');
     assert.deepEqual(seen, { event: 'schedules', data: 'schedules' });
   });
 
   test('requests from another site are refused', async () => {
-    const res = await api.get('/api/schedules', { origin: 'https://evil.example' });
+    const res = await api.get(api.w('/schedules'), { origin: 'https://evil.example' });
     assert.deepEqual(await failure(res), {
       status: 403,
       code: 'LOCAL_ONLY',

@@ -1,0 +1,193 @@
+<section class="view grid gap-6" aria-labelledby="team-title">
+  @if (team(); as t) {
+  <div class="section-head">
+    <div>
+      <h1 id="team-title">ทีม {{ t.name }}</h1>
+      <p class="muted">บทบาทของคุณ: {{ roleLabel[t.role] }}</p>
+    </div>
+  </div>
+
+  @if (error()) {
+  <p hlmAlert variant="destructive" role="alert">{{ error() }}</p>
+  } @if (store.isOwner()) {
+  <form hlmCard class="flex flex-wrap items-end gap-3 p-5" (submit)="$event.preventDefault(); rename()">
+    <div class="field min-w-64 flex-1">
+      <label hlmLabel for="team-rename">ชื่อทีม</label>
+      <input
+        hlmInput
+        id="team-rename"
+        name="name"
+        maxlength="80"
+        required
+        [value]="name()"
+        (input)="name.set($any($event.target).value)"
+      />
+    </div>
+    <button type="submit" hlmBtn>บันทึกชื่อทีม</button>
+  </form>
+  }
+
+  <section hlmCard class="table-wrap" aria-labelledby="members-title">
+    <h2 id="members-title" class="px-5 pt-4 text-lg font-semibold">สมาชิก</h2>
+    <table hlmTable aria-labelledby="members-title">
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh scope="col">อีเมล</th>
+          <th hlmTh scope="col">บทบาท</th>
+          <th hlmTh scope="col"><span class="sr-only">การจัดการ</span></th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (m of members() ?? []; track m.userId) {
+        <tr hlmTr>
+          <td hlmTd data-label="อีเมล">
+            {{ m.email }} @if (m.userId === me()?.userId) { <span hlmBadge>คุณ</span> }
+          </td>
+          <td hlmTd data-label="บทบาท">
+            @if (store.isOwner() && m.role !== 'owner') {
+            <div
+              hlmToggleGroup
+              type="single"
+              class="inline-grid grid-cols-2 gap-1"
+              [attr.aria-label]="'บทบาทของ ' + m.email"
+              [value]="m.role"
+              (valueChange)="$event && $event !== m.role && setRole(m, $event)"
+            >
+              <button type="button" hlmToggleGroupItem value="editor">{{ roleLabel.editor }}</button>
+              <button type="button" hlmToggleGroupItem value="viewer">{{ roleLabel.viewer }}</button>
+            </div>
+            } @else { {{ roleLabel[m.role] }} }
+          </td>
+          <td
+            hlmTd
+            class="row-actions"
+            [class.asking]="asking('remove', m.userId) || asking('transfer', m.userId)"
+          >
+            @if (asking('remove', m.userId)) {
+            <div class="confirm" role="group" aria-label="ยืนยันการนำออก">
+              <span>นำ {{ m.email }} ออกจากทีม</span>
+              <button type="button" hlmBtn variant="destructive" size="sm" (click)="remove(m)">นำออก</button>
+              <button type="button" hlmBtn variant="ghost" size="sm" (click)="ask.set(null)">ยกเลิก</button>
+            </div>
+            } @else if (asking('transfer', m.userId)) {
+            <div class="confirm" role="group" aria-label="ยืนยันการโอนความเป็นเจ้าของ">
+              <span>{{ m.email }} จะเป็นเจ้าของ คุณจะเป็นผู้แก้ไข</span>
+              <button type="button" hlmBtn variant="default" size="sm" (click)="transfer(m)">โอน</button>
+              <button type="button" hlmBtn variant="ghost" size="sm" (click)="ask.set(null)">ยกเลิก</button>
+            </div>
+            } @if (store.isOwner() && m.role !== 'owner') {
+            <button type="button" hlmBtn size="sm" (click)="ask.set({ kind: 'transfer', id: m.userId })">
+              โอนความเป็นเจ้าของ
+            </button>
+            <button
+              type="button"
+              hlmBtn
+              variant="ghost-destructive"
+              size="sm"
+              (click)="ask.set({ kind: 'remove', id: m.userId })"
+            >
+              นำออก
+            </button>
+            }
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  @if (store.isOwner()) {
+  <section hlmCard class="grid gap-4 p-5" aria-labelledby="invite-title">
+    <h2 id="invite-title" class="text-lg font-semibold">เชิญสมาชิก</h2>
+    <form class="flex flex-wrap items-end gap-3" (submit)="$event.preventDefault(); invite()">
+      <div class="field min-w-64 flex-1">
+        <label hlmLabel for="invite-email">อีเมลผู้ได้รับเชิญ</label>
+        <input
+          hlmInput
+          id="invite-email"
+          type="email"
+          name="email"
+          required
+          [value]="inviteEmail()"
+          (input)="inviteEmail.set($any($event.target).value)"
+        />
+      </div>
+      <div
+        hlmToggleGroup
+        type="single"
+        class="grid grid-cols-2 gap-1"
+        aria-label="บทบาทของผู้ได้รับเชิญ"
+        [value]="inviteRole()"
+        (valueChange)="$event && inviteRole.set($any($event))"
+      >
+        <button type="button" hlmToggleGroupItem value="editor">{{ roleLabel.editor }}</button>
+        <button type="button" hlmToggleGroupItem value="viewer">{{ roleLabel.viewer }}</button>
+      </div>
+      <button type="submit" hlmBtn variant="default">สร้างลิงก์เชิญ</button>
+    </form>
+    @if (made(); as m) {
+    <div hlmAlert class="grid gap-2" role="status">
+      <p>ส่งลิงก์นี้ให้ {{ m.email }} (ใช้ได้ 7 วัน แสดงครั้งเดียว):</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          hlmInput
+          readonly
+          class="min-w-64 flex-1 font-mono text-xs"
+          aria-label="ลิงก์คำเชิญ"
+          [value]="madeLink()"
+        />
+        <button type="button" hlmBtn size="sm" (click)="copyLink()">คัดลอกลิงก์</button>
+      </div>
+    </div>
+    } @if (invitations().length) {
+    <h3 class="font-semibold">คำเชิญที่รอตอบรับ</h3>
+    <ul class="divide-y divide-border" aria-label="คำเชิญที่รอตอบรับ">
+      @for (i of invitations(); track i.id) {
+      <li class="flex flex-wrap items-center justify-between gap-3 py-2">
+        <span>{{ i.email }} · {{ roleLabel[i.role] }} · หมดอายุ {{ formatStamp(i.expiresAt).date }}</span>
+        <button
+          type="button"
+          hlmBtn
+          variant="ghost"
+          size="sm"
+          (click)="revoke(i)"
+          [attr.aria-label]="'ยกเลิกคำเชิญ ' + i.email"
+        >
+          ยกเลิกคำเชิญ
+        </button>
+      </li>
+      }
+    </ul>
+    }
+  </section>
+
+  <section hlmCard class="grid gap-3 p-5" aria-labelledby="danger-title">
+    <h2 id="danger-title" class="text-lg font-semibold">ลบทีม</h2>
+    <p class="muted text-sm">ทีมจะหายจากสมาชิกทุกคนและรอบการส่งจะหยุดทันที กู้คืนได้ภายใน 30 วันจากหน้า "ทีมของคุณ"</p>
+    @if (asking('delete', t.id)) {
+    <div class="flex flex-wrap gap-2" role="group" aria-label="ยืนยันการลบทีม">
+      <button type="button" hlmBtn variant="destructive" (click)="deleteTeam()">ยืนยันลบทีม</button>
+      <button type="button" hlmBtn variant="ghost" (click)="ask.set(null)">ยกเลิก</button>
+    </div>
+    } @else {
+    <div>
+      <button type="button" hlmBtn variant="destructive" (click)="ask.set({ kind: 'delete', id: t.id })">
+        ลบทีม
+      </button>
+    </div>
+    }
+  </section>
+  } @else {
+  <section hlmCard class="grid gap-3 p-5">
+    <h2 class="text-lg font-semibold">ออกจากทีม</h2>
+    @if (asking('leave', t.id)) {
+    <div class="flex flex-wrap gap-2" role="group" aria-label="ยืนยันการออกจากทีม">
+      <button type="button" hlmBtn variant="destructive" (click)="leave()">ยืนยันออกจากทีม</button>
+      <button type="button" hlmBtn variant="ghost" (click)="ask.set(null)">ยกเลิก</button>
+    </div>
+    } @else {
+    <div><button type="button" hlmBtn (click)="ask.set({ kind: 'leave', id: t.id })">ออกจากทีม</button></div>
+    }
+  </section>
+  } }
+</section>

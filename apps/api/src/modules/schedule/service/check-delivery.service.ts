@@ -13,16 +13,17 @@ export class CheckDeliveryService {
     private readonly journal: DeliveryJournal,
     private readonly events: ChangeFeed,
   ) {}
-  async execute(id: number, arrived: boolean) {
+  async execute(workspaceId: number, id: number, arrived: boolean) {
     const settled = await this.journal.check(
+      workspaceId,
       id,
       arrived,
       arrived ? 'ตรวจสอบในกลุ่มแล้ว: ข้อความถึงกลุ่ม' : 'ตรวจสอบในกลุ่มแล้ว: ข้อความไม่ถึงกลุ่ม ส่งอีกครั้งได้',
     );
     if (settled) {
-      this.events.emit('deliveries');
+      this.events.emit('deliveries', workspaceId);
       return settled;
     }
-    throw (await this.journal.get(id)) ? new DeliveryNotCheckable() : new DeliveryNotFound();
+    throw (await this.journal.get(workspaceId, id)) ? new DeliveryNotCheckable() : new DeliveryNotFound();
   }
 }

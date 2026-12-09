@@ -7,6 +7,9 @@ export class AcknowledgementEntity {
   @PrimaryGeneratedColumn('identity', { name: 'id', type: 'bigint', generatedIdentity: 'ALWAYS' })
   id!: string;
 
+  @Column({ name: 'workspace_id', type: 'bigint', nullable: true })
+  workspaceId!: string | null;
+
   @Column({ name: 'ticket', type: 'text' })
   ticket!: string;
 

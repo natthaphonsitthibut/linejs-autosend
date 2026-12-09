@@ -20,6 +20,7 @@ import {
   lucideSend,
   lucideTrash2,
   lucideUserRound,
+  lucideUsers,
   lucideX,
 } from '@ng-icons/lucide';
 import { simpleLine } from '@ng-icons/simple-icons';
@@ -46,6 +47,7 @@ export const icons = provideIcons({
   lucideSend,
   lucideTrash2,
   lucideUserRound,
+  lucideUsers,
   lucideX,
   simpleLine,
 });

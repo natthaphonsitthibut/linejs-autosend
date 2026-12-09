@@ -28,17 +28,19 @@ function schedules() {
 
 test('a missing round is ScheduleNotFound for edit, delete and send now', async () => {
   const s = schedules();
-  await assert.rejects(s.update.execute(9, input()), typed(errors.ScheduleNotFound));
-  await assert.rejects(s.remove.execute(9), typed(errors.ScheduleNotFound));
-  await assert.rejects(s.sendNow.execute(9), typed(errors.ScheduleNotFound));
+  await assert.rejects(s.update.execute(1, 9, input()), typed(errors.ScheduleNotFound));
+  await assert.rejects(s.remove.execute(1, 9), typed(errors.ScheduleNotFound));
+  await assert.rejects(s.sendNow.execute(1, 9), typed(errors.ScheduleNotFound));
 });
 
 test('resend: missing is DeliveryNotFound, sent is DeliveryNotResendable', async () => {
   const s = schedules();
-  await assert.rejects(s.resend.execute(9), typed(errors.DeliveryNotFound));
-  await run(s.dispatch, [{ ...s.dispatch.claims(null, input().targets, at)[0] }]);
-  const [sent] = await s.journal.recent(1);
-  await assert.rejects(s.resend.execute(sent.id), typed(errors.DeliveryNotResendable));
+  await assert.rejects(s.resend.execute(1, 9), typed(errors.DeliveryNotFound));
+  await run(s.dispatch, [
+    { ...s.dispatch.claims({ id: null, workspaceId: 1, name: 'การส่งทดสอบ' }, input().targets, at)[0] },
+  ]);
+  const [sent] = await s.journal.recent(1, 1);
+  await assert.rejects(s.resend.execute(1, sent.id), typed(errors.DeliveryNotResendable));
 });
 const at = { runKey: 'k', date: '2026-12-08', time: '08:00', trigger: 'manual' };
 

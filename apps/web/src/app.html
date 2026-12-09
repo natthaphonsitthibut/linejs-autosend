@@ -11,7 +11,7 @@
       </div>
     </div>
 
-    @if (account(); as a) {
+    @if (team.current() && account(); as a) {
     <div class="account">
       <div class="account-id">
         <span class="avatar" [class.off]="!a.loggedIn" aria-hidden="true">
@@ -72,13 +72,18 @@
     </div>
     } @if (auth.user(); as me) {
     <div class="user">
+      @if (team.current(); as t) {
+      <a hlmBtn variant="ghost" size="sm" routerLink="/teams" [title]="'ทีม ' + t.name + ' · เปลี่ยนทีม'"
+        ><ng-icon name="lucideUsers" /><span class="max-w-[16ch] truncate">{{ t.name }}</span></a
+      >
+      }
       <span class="user-email" [title]="me.email">{{ me.email }}</span>
       <button type="button" hlmBtn variant="ghost" size="sm" (click)="signOut()">ออกจากระบบ</button>
     </div>
     }
   </div>
 
-  @if (!editing()) {
+  @if (!editing() && team.current()) {
   <nav class="tabs" aria-label="เมนูหลัก">
     <span class="tab-indicator" #indicator aria-hidden="true"></span>
     <a #tab class="tab" routerLink="/rounds" routerLinkActive ariaCurrentWhenActive="page">
@@ -99,12 +104,15 @@
     <a #tab class="tab" routerLink="/acknowledgements" routerLinkActive ariaCurrentWhenActive="page">
       <ng-icon name="lucideCheckCheck" />การรับทราบ
     </a>
+    <a #tab class="tab" routerLink="/team" routerLinkActive ariaCurrentWhenActive="page">
+      <ng-icon name="lucideUsers" />ทีม
+    </a>
   </nav>
   }
 </header>
 
 <main class="page" [attr.data-slide]="slide()">
-  @if (loadError()) {
+  @if (team.current()) { @if (loadError()) {
   <section hlmAlert variant="destructive">
     <p><strong>ไม่สามารถโหลดข้อมูลได้</strong> {{ loadError() }}</p>
     <button type="button" hlmBtn size="sm" (click)="retryLoad()">ลองอีกครั้ง</button>
@@ -202,7 +210,7 @@
       }
     </div>
   </section>
-  }
+  } }
   <router-outlet />
 </main>
 } @else {

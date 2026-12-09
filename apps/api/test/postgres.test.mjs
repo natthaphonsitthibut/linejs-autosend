@@ -18,12 +18,17 @@ before(async () => {
   db = new DataSource({ ...databaseOptions(url), migrationsRun: false });
   await db.initialize();
   await db.query(
-    'DROP TABLE IF EXISTS user_sessions, users, case_acknowledgements, session_events, deliveries, schedule_targets, schedules, migrations CASCADE',
+    'DROP TABLE IF EXISTS workspace_invitations, workspace_members, workspaces, user_sessions, users, case_acknowledgements, session_events, deliveries, schedule_targets, schedules, migrations CASCADE',
   );
   await db.runMigrations();
 });
 beforeEach(async () => {
-  if (db) await db.query('TRUNCATE deliveries, schedule_targets, schedules, session_events RESTART IDENTITY');
+  if (!db) return;
+  await db.query(
+    'TRUNCATE deliveries, schedule_targets, schedules, session_events, workspaces RESTART IDENTITY CASCADE',
+  );
+  // Team 1, which every round and delivery here belongs to.
+  await db.query(`INSERT INTO workspaces (name) VALUES ('ทีมทดสอบ')`);
 });
 after(async () => {
   if (db) await db.destroy();
@@ -39,14 +44,15 @@ test(
   opts,
   async () => {
     const { schedules } = repos();
-    const s = await schedules.create(input({ days: [5, 1] }));
-    const got = await schedules.get(s.id);
+    const s = await schedules.create(1, input({ days: [5, 1] }));
+    const got = await schedules.get(1, s.id);
     assert.deepEqual([got.name, got.time, got.days, got.enabled], ['รอบเช้า', '08:00', [5, 1], true]);
     assert.deepEqual(
       got.targets.map((t) => t.groupId),
       [group(1), group(2), group(3)],
     );
     const edited = await schedules.update(
+      1,
       s.id,
       input({
         name: 'รอบบ่าย',
@@ -59,9 +65,9 @@ test(
       ['รอบบ่าย', '14:00', [group(9)]],
     );
     assert.ok(Date.parse(edited.updatedAt) >= Date.parse(got.updatedAt));
-    assert.equal(await schedules.update(999999, input()), null);
-    assert.equal(await schedules.remove(s.id), true);
-    assert.equal(await schedules.get(s.id), null);
+    assert.equal(await schedules.update(1, 999999, input()), null);
+    assert.equal(await schedules.remove(1, s.id), true);
+    assert.equal(await schedules.get(1, s.id), null);
     assert.equal(
       (await db.query('SELECT count(*)::int AS n FROM schedule_targets WHERE schedule_id = $1', [s.id]))[0].n,
       0,
@@ -80,7 +86,7 @@ test('the database rejects what the app would never write', opts, async () => {
 
 test('concurrent claims of one occurrence: exactly one sender per group', opts, async () => {
   const w = setup(repos());
-  const s = await w.schedules.create(input());
+  const s = await w.schedules.create(1, input());
   const claims = w.dispatch.claims(s, s.targets, at(1));
   const results = await Promise.all(
     Array.from({ length: 5 }, () => Promise.all(claims.map((c) => w.journal.claim(c)))),
@@ -90,11 +96,11 @@ test('concurrent claims of one occurrence: exactly one sender per group', opts, 
 
 test('claim → send → finish, retry after failure, unknown not reclaimed, restart settles', opts, async () => {
   const w = setup(repos());
-  const s = await w.schedules.create(input());
+  const s = await w.schedules.create(1, input());
   w.line.sendError = (id) =>
     id === group(2) ? new BeforeSendError() : id === group(3) ? new Error('timeout') : null;
   await run(w.dispatch, w.dispatch.claims(s, s.targets, at(2)));
-  const rows = Object.fromEntries((await w.journal.recent(3)).map((d) => [d.groupId, d]));
+  const rows = Object.fromEntries((await w.journal.recent(1, 3)).map((d) => [d.groupId, d]));
   assert.deepEqual(
     [rows[group(1)].status, rows[group(2)].status, rows[group(3)].status],
     ['sent', 'failed', 'unknown'],
@@ -107,9 +113,9 @@ test('claim → send → finish, retry after failure, unknown not reclaimed, res
   assert.equal(await w.journal.started('nope'), false);
   await w.journal.claim({ ...w.dispatch.claims(s, s.targets, at(3))[0] });
   assert.equal(await w.journal.settleInterrupted(), 1);
-  const latest = (await w.journal.recent(1))[0];
+  const latest = (await w.journal.recent(1, 1))[0];
   assert.equal(latest.status, 'unknown');
-  assert.deepEqual(await w.journal.get(latest.id), latest);
+  assert.deepEqual(await w.journal.get(1, latest.id), latest);
 });
 
 test(
@@ -117,21 +123,21 @@ test(
   opts,
   async () => {
     const w = setup(repos());
-    const s = await w.schedules.create(input());
+    const s = await w.schedules.create(1, input());
     w.line.sendError = (id) => (id === group(1) ? new Error('no receipt') : null);
     await run(w.dispatch, w.dispatch.claims(s, s.targets, at(4)));
-    const rows = Object.fromEntries((await w.journal.recent(3)).map((d) => [d.groupId, d]));
+    const rows = Object.fromEntries((await w.journal.recent(1, 3)).map((d) => [d.groupId, d]));
     const unknown = rows[group(1)];
     const results = await Promise.all([
-      w.journal.check(unknown.id, true, 'a'),
-      w.journal.check(unknown.id, false, 'b'),
+      w.journal.check(1, unknown.id, true, 'a'),
+      w.journal.check(1, unknown.id, false, 'b'),
     ]);
     assert.equal(results.filter(Boolean).length, 1);
-    const after = await w.journal.get(unknown.id);
+    const after = await w.journal.get(1, unknown.id);
     assert.ok(after.checkedAt);
     assert.ok(['sent', 'failed'].includes(after.status));
-    assert.equal(await w.journal.check(rows[group(2)].id, true, 'x'), null);
-    assert.equal(await w.journal.check(999, true, 'x'), null);
+    assert.equal(await w.journal.check(1, rows[group(2)].id, true, 'x'), null);
+    assert.equal(await w.journal.check(1, 999, true, 'x'), null);
   },
 );
 

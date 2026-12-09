@@ -16,8 +16,9 @@ export interface ScheduleInput {
   enabled: boolean;
   targets: Target[];
 }
-export type Schedule = ScheduleInput & { id: number; updatedAt: string };
-export type ScheduleView = Schedule & { nextRun: string | null };
+/** A saved round; `workspaceId` is the team it belongs to (never shown: the path names the team). */
+export type Schedule = ScheduleInput & { id: number; workspaceId: number; updatedAt: string };
+export type ScheduleView = Omit<Schedule, 'workspaceId'> & { nextRun: string | null };
 
 /** Bounds the request DTOs enforce (and the database CHECKs back up). */
 export const limits = { name: 80, message: 5000, targets: 50 } as const;

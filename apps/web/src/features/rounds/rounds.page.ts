@@ -8,6 +8,7 @@ import { HlmSwitch } from '@spartan-ng/helm/switch';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { daysLabel, formatDate, formatWhen, type ScheduleView, week } from '../../api';
 import { ConsoleStore } from '../../core/state/console.store';
+import { TeamStore } from '../../core/state/team.store';
 import { icons } from '../../icons';
 
 /** /rounds: every round with its days, next run and switch; send now, edit or delete one. */
@@ -32,6 +33,8 @@ export class RoundsPage {
   readonly loggingIn = this.store.loggingIn;
   readonly loadError = this.store.loadError;
   readonly confirm = this.store.confirm;
+  /** Viewers see the rounds but not the buttons that change or send them. */
+  readonly canEdit = inject(TeamStore).canEdit;
 
   edit(s: ScheduleView | 'new') {
     this.confirm.set(null);

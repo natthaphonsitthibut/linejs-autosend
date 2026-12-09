@@ -12,6 +12,13 @@ import type {
   SettingsResponse as Settings,
 } from '../../api/src/modules/schedule/dto/schedule.response';
 import type { ScheduleInput, Target } from '../../api/src/modules/schedule/model/schedule';
+import type {
+  InvitationListItem as PendingInvitation,
+  InvitationResponse as Invitation,
+  MemberResponse as Member,
+  NewInvitationResponse as NewInvitation,
+  WorkspaceResponse as Team,
+} from '../../api/src/modules/workspace/dto/workspace.response';
 
 /** One person acknowledging one case in a LINE group (pressed under the OA's case card). */
 type Acknowledgement = AcknowledgementsResponse[number];
@@ -22,13 +29,18 @@ export type {
   AccountStatus,
   Delivery,
   Group,
+  Invitation,
   LoginState,
+  Member,
+  NewInvitation,
+  PendingInvitation,
   ScheduleInput,
   ScheduleView,
   SessionEvent,
   SessionState,
   Settings,
   Target,
+  Team,
 };
 
 export class ApiError extends Error {}
@@ -69,6 +81,16 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 
 const target = ({ groupId, groupName, message }: Target): Target => ({ groupId, groupName, message });
 
+let team: number | null = null;
+/** The team the console works in: every team API call below goes to /api/w/<team>/… (set by the team store). */
+export function useTeam(id: number | null) {
+  team = id;
+}
+/** A path in the current team's API. */
+const w = (path: string) => `/api/w/${String(team ?? 0)}${path}`;
+/** The current team's live change feed. */
+export const eventsUrl = () => w('/events');
+
 export interface Me {
   email: string;
 }
@@ -89,21 +111,48 @@ export const api = {
   groups: () => call<Group[]>('GET', '/api/line/groups'),
   checkSession: () => call<SessionState>('POST', '/api/line/check'),
   sessions: () => call<SessionEvent[]>('GET', '/api/line/sessions'),
-  schedules: () => call<ScheduleView[]>('GET', '/api/schedules'),
-  create: (s: ScheduleInput) => call<ScheduleView>('POST', '/api/schedules', s),
-  update: (id: number, s: ScheduleInput) => call<ScheduleView>('PUT', `/api/schedules/${id}`, s),
-  remove: (id: number) => call<undefined>('DELETE', `/api/schedules/${id}`),
-  sendNow: (id: number) => call<{ groups: number }>('POST', `/api/schedules/${id}/send`),
+  schedules: () => call<ScheduleView[]>('GET', w('/schedules')),
+  create: (s: ScheduleInput) => call<ScheduleView>('POST', w('/schedules'), s),
+  update: (id: number, s: ScheduleInput) => call<ScheduleView>('PUT', w(`/schedules/${id}`), s),
+  remove: (id: number) => call<undefined>('DELETE', w(`/schedules/${id}`)),
+  sendNow: (id: number) => call<{ groups: number }>('POST', w(`/schedules/${id}/send`)),
   // Only the target's own fields: the editor's draft carries UI state the API's allow-list rejects.
   testSend: (t: Target, scheduleName: string) =>
-    call<{ groups: number }>('POST', '/api/test-send', { ...target(t), scheduleName }),
+    call<{ groups: number }>('POST', w('/test-send'), { ...target(t), scheduleName }),
   preview: (t: Target, scheduleName: string, time: string) =>
     call<{ text: string }>('POST', '/api/preview', { ...target(t), scheduleName, time }),
-  history: () => call<Delivery[]>('GET', '/api/deliveries'),
-  resend: (id: number) => call<{ groups: number }>('POST', `/api/deliveries/${id}/resend`),
+  history: () => call<Delivery[]>('GET', w('/deliveries')),
+  resend: (id: number) => call<{ groups: number }>('POST', w(`/deliveries/${id}/resend`)),
   /** The owner looked in the group: did the unconfirmed message arrive? */
-  check: (id: number, arrived: boolean) => call<Delivery>('POST', `/api/deliveries/${id}/check`, { arrived }),
-  acknowledgements: () => call<Acknowledgement[]>('GET', '/api/oa/acknowledgements'),
+  check: (id: number, arrived: boolean) => call<Delivery>('POST', w(`/deliveries/${id}/check`), { arrived }),
+  acknowledgements: () => call<Acknowledgement[]>('GET', w('/oa/acknowledgements')),
+};
+
+/** Teams, their members and invitations. */
+export const teams = {
+  list: () => call<Team[]>('GET', '/api/workspaces'),
+  create: (name: string) => call<Team>('POST', '/api/workspaces', { name }),
+  restore: (id: number) => call<undefined>('POST', `/api/workspaces/${id}/restore`),
+  rename: (id: number, name: string) => call<Team>('PUT', `/api/w/${id}`, { name }),
+  remove: (id: number) => call<undefined>('DELETE', `/api/w/${id}`),
+  members: (id: number) => call<Member[]>('GET', `/api/w/${id}/members`),
+  setRole: (id: number, userId: number, role: Member['role']) =>
+    call<unknown>('PUT', `/api/w/${id}/members/${userId}`, { role }),
+  removeMember: (id: number, userId: number) => call<undefined>('DELETE', `/api/w/${id}/members/${userId}`),
+  transfer: (id: number, userId: number) => call<undefined>('POST', `/api/w/${id}/transfer`, { userId }),
+  invitations: (id: number) => call<PendingInvitation[]>('GET', `/api/w/${id}/invitations`),
+  invite: (id: number, email: string, role: PendingInvitation['role']) =>
+    call<NewInvitation>('POST', `/api/w/${id}/invitations`, { email, role }),
+  revoke: (id: number, invitationId: number) =>
+    call<undefined>('DELETE', `/api/w/${id}/invitations/${invitationId}`),
+  invitation: (token: string) => call<Invitation>('GET', `/api/invitations/${encodeURIComponent(token)}`),
+  accept: (token: string) =>
+    call<{ workspaceId: number }>('POST', `/api/invitations/${encodeURIComponent(token)}/accept`),
+};
+export const roleLabel: Record<Member['role'], string> = {
+  owner: 'เจ้าของ',
+  editor: 'ผู้แก้ไข',
+  viewer: 'ผู้ดู',
 };
 
 /** Monday-first, as people read a week in Thailand. Values are JS weekdays (0 = Sunday). */

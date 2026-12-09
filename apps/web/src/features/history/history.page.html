@@ -83,11 +83,11 @@
                 ยกเลิก
               </button>
             </div>
-            } @if (d.status === 'failed') {
+            } @if (canEdit() && d.status === 'failed') {
             <button type="button" hlmBtn size="sm" [disabled]="!loggedIn()" (click)="ask('resend', d.id)">
               <ng-icon name="lucideSend" />ส่งอีกครั้ง
             </button>
-            } @else if (d.status === 'unknown') {
+            } @else if (canEdit() && d.status === 'unknown') {
             <button
               type="button"
               hlmBtn

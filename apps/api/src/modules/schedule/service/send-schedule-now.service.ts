@@ -12,8 +12,8 @@ export class SendScheduleNowService {
     private readonly schedules: ScheduleRepository,
     private readonly dispatch: DispatchService,
   ) {}
-  async execute(id: number) {
-    const s = await this.schedules.get(id);
+  async execute(workspaceId: number, id: number) {
+    const s = await this.schedules.get(workspaceId, id);
     if (!s) throw new ScheduleNotFound();
     const { date, time } = bangkokParts(new Date());
     const run = await this.dispatch.deliver(

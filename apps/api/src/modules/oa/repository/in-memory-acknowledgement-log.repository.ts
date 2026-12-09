@@ -3,15 +3,32 @@ import { AcknowledgementLog } from '#modules/oa/port/acknowledgement-log.port.js
 
 /** Acknowledgements in memory, for tests and runs without a database. */
 export class InMemoryAcknowledgementLog extends AcknowledgementLog {
-  private rows: Acknowledgement[] = [];
-  acknowledge(ack: NewAcknowledgement) {
-    const existing = this.rows.find((r) => r.ticket === ack.ticket && r.lineUserId === ack.lineUserId);
-    if (existing) return Promise.resolve({ ack: existing, created: false });
-    const row = { id: this.rows.length + 1, ...ack };
+  private rows: (Acknowledgement & { workspaceId: number })[] = [];
+  /** The team the single OA feeds when none is named (the in-memory store knows no bin: team 1). */
+  defaultTeam = 1;
+  acknowledge({ workspaceId, ...ack }: NewAcknowledgement) {
+    const team = workspaceId ?? this.defaultTeam;
+    const existing = this.rows.find(
+      (r) => r.workspaceId === team && r.ticket === ack.ticket && r.lineUserId === ack.lineUserId,
+    );
+    if (existing) return Promise.resolve({ ack: view(existing), created: false });
+    const row = { id: this.rows.length + 1, workspaceId: team, ...ack };
     this.rows.push(row);
-    return Promise.resolve({ ack: row, created: true });
+    return Promise.resolve({ ack: view(row), created: true });
   }
-  recent(limit: number) {
-    return Promise.resolve([...this.rows].reverse().slice(0, limit));
+  recent(workspaceId: number, limit: number) {
+    return Promise.resolve(
+      [...this.rows]
+        .reverse()
+        .filter((r) => r.workspaceId === workspaceId)
+        .slice(0, limit)
+        .map(view),
+    );
   }
 }
+const view = ({
+  workspaceId: _team,
+  ...row
+}: Acknowledgement & { workspaceId: number }): Acknowledgement => ({
+  ...row,
+});

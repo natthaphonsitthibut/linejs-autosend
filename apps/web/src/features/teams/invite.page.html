@@ -1,0 +1,31 @@
+<section class="login" aria-labelledby="invite-title">
+  <div hlmCard class="login-card">
+    <h1 id="invite-title">คำเชิญเข้าร่วมทีม</h1>
+    @if (invitation(); as i) {
+    <p>
+      คุณได้รับเชิญเข้าร่วมทีม <strong>{{ i.workspaceName }}</strong> ในบทบาท
+      <strong>{{ roleLabel[i.role] }}</strong>
+    </p>
+    <p class="muted text-sm">คำเชิญนี้สำหรับ {{ i.email }}</p>
+    @if (auth.user()?.email !== i.email) {
+    <p hlmAlert variant="warning" role="alert">
+      คุณเข้าสู่ระบบด้วย {{ auth.user()?.email }} โปรดออกจากระบบแล้วเข้าสู่ระบบหรือสร้างบัญชีด้วย {{ i.email }}
+    </p>
+    <button type="button" hlmBtn (click)="signOut()">ออกจากระบบ</button>
+    } @else {
+    <button
+      type="button"
+      hlmBtn
+      variant="default"
+      [disabled]="busy()"
+      [attr.aria-busy]="busy()"
+      (click)="accept()"
+    >
+      เข้าร่วมทีม
+    </button>
+    } } @if (error()) {
+    <p hlmAlert variant="destructive" role="alert">{{ error() }}</p>
+    <a hlmBtn routerLink="/teams">ไปที่ทีมของคุณ</a>
+    }
+  </div>
+</section>

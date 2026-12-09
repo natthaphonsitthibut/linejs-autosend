@@ -11,10 +11,10 @@ export class CreateScheduleService {
     private readonly schedules: ScheduleRepository,
     private readonly events: ChangeFeed,
   ) {}
-  async execute(input: ScheduleInput) {
+  async execute(workspaceId: number, input: ScheduleInput) {
     if (onceInThePast(input, new Date())) throw new ScheduleInThePast();
-    const saved = await this.schedules.create(input);
-    this.events.emit('schedules');
+    const saved = await this.schedules.create(workspaceId, input);
+    this.events.emit('schedules', workspaceId);
     return toScheduleView(saved, new Date());
   }
 }

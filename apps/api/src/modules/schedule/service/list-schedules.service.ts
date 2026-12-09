@@ -5,7 +5,7 @@ import { ScheduleRepository } from '#modules/schedule/port/schedule-repository.p
 @Injectable()
 export class ListSchedulesService {
   constructor(private readonly schedules: ScheduleRepository) {}
-  async execute(now = new Date()) {
-    return (await this.schedules.list()).map((s) => toScheduleView(s, now));
+  async execute(workspaceId: number, now = new Date()) {
+    return (await this.schedules.list(workspaceId)).map((s) => toScheduleView(s, now));
   }
 }

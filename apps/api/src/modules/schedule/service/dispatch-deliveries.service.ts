@@ -27,12 +27,17 @@ export class DispatchService {
     private readonly events: ChangeFeed,
   ) {}
 
-  /** One claim per group, its message filled in; `round` null = a test send outside any round. */
-  claims(round: { id: number | null; name: string } | null, targets: Target[], at: Occurrence): Claim[] {
-    const name = round?.name ?? 'การส่งทดสอบ';
+  /** One claim per group, its message filled in; a round without an id is a test send outside any round. */
+  claims(
+    round: { id: number | null; workspaceId: number; name: string },
+    targets: Target[],
+    at: Occurrence,
+  ): Claim[] {
+    const name = round.name;
     return targets.map((t, i) => ({
+      workspaceId: round.workspaceId,
       runKey: at.runKey,
-      scheduleId: round?.id ?? null,
+      scheduleId: round.id,
       scheduleName: name,
       trigger: at.trigger,
       groupId: t.groupId,
@@ -42,7 +47,7 @@ export class DispatchService {
         time: at.time,
         schedule: name,
         group: t.groupName,
-        ticket: ticket(round?.id ?? null, at.date, at.time, i),
+        ticket: ticket(round.id, at.date, at.time, i),
       }),
     }));
   }
@@ -54,11 +59,12 @@ export class DispatchService {
   async deliver(items: Claim[]): Promise<{ claimed: number; done: Promise<void> }> {
     const claimed: Claim[] = [];
     for (const c of items) if (await this.journal.claim(c)) claimed.push(c);
-    if (claimed.length) this.events.emit('deliveries');
+    if (claimed[0]) this.events.emit('deliveries', claimed[0].workspaceId);
     return { claimed: claimed.length, done: claimed.length ? this.send(claimed) : Promise.resolve() };
   }
 
   private async send(claimed: Claim[]) {
+    const team = claimed[0]?.workspaceId ?? null;
     try {
       await this.line.verify();
     } catch (error) {
@@ -68,7 +74,7 @@ export class DispatchService {
           ? 'ติดต่อ LINE ไม่ได้ชั่วคราว ระบบยังไม่ได้ส่งข้อความ'
           : 'ยังไม่ได้เชื่อมต่อบัญชี LINE หรือการเชื่อมต่อหลุด';
       for (const c of claimed) await this.journal.finish(c.runKey, c.groupId, 'failed', null, note);
-      this.events.emit('deliveries');
+      this.events.emit('deliveries', team);
       this.events.emit('account');
       return;
     }
@@ -82,7 +88,7 @@ export class DispatchService {
           await this.journal.finish(c.runKey, c.groupId, 'failed', null, 'ระบบยังไม่ได้ส่งข้อความ');
         else await this.journal.finish(c.runKey, c.groupId, 'unknown', null, unconfirmedNote(error));
       }
-      this.events.emit('deliveries');
+      this.events.emit('deliveries', team);
     }
   }
 }

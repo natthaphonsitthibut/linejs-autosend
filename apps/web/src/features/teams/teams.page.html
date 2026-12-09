@@ -1,0 +1,72 @@
+<section class="mx-auto grid w-full max-w-2xl gap-6 py-6" aria-labelledby="teams-title">
+  <div>
+    <h1 id="teams-title" class="text-2xl font-semibold">ทีมของคุณ</h1>
+    <p class="muted">รอบการส่ง ประวัติ และการรับทราบเป็นของแต่ละทีม เลือกทีมที่จะใช้งาน</p>
+  </div>
+
+  @if (store.list(); as list) { @if (store.live().length) {
+  <ul hlmCard class="divide-y divide-border p-0" aria-label="ทีมที่เป็นสมาชิก">
+    @for (t of store.live(); track t.id) {
+    <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <div class="flex items-center gap-2">
+        <strong>{{ t.name }}</strong>
+        <span hlmBadge>{{ roleLabel[t.role] }}</span>
+      </div>
+      @if (store.current()?.id === t.id) {
+      <span class="muted text-sm">กำลังใช้งาน</span>
+      } @else {
+      <button type="button" hlmBtn size="sm" (click)="open(t)" [attr.aria-label]="'ใช้งานทีม ' + t.name">
+        ใช้งานทีมนี้
+      </button>
+      }
+    </li>
+    }
+  </ul>
+  } @else {
+  <p hlmCard class="px-5 py-4">ยังไม่มีทีม สร้างทีมแรกด้านล่าง หรือเปิดลิงก์คำเชิญที่ได้รับจากเจ้าของทีม</p>
+  } }
+
+  <form hlmCard class="grid gap-3 p-5" (submit)="$event.preventDefault(); create()">
+    <h2 class="text-lg font-semibold">สร้างทีมใหม่</h2>
+    <div class="field">
+      <label hlmLabel for="team-name">ชื่อทีม</label>
+      <input
+        hlmInput
+        id="team-name"
+        name="name"
+        maxlength="80"
+        required
+        [value]="name()"
+        (input)="name.set($any($event.target).value)"
+      />
+    </div>
+    @if (error()) {
+    <p hlmAlert variant="destructive" role="alert">{{ error() }}</p>
+    }
+    <div>
+      <button type="submit" hlmBtn [disabled]="busy()" [attr.aria-busy]="busy()">สร้างทีม</button>
+    </div>
+  </form>
+
+  @if (store.deleted().length) {
+  <section hlmCard class="grid gap-3 p-5" aria-labelledby="deleted-title">
+    <h2 id="deleted-title" class="text-lg font-semibold">ทีมที่ลบแล้ว</h2>
+    <p class="muted text-sm">กู้คืนได้ภายใน 30 วัน หลังจากนั้นข้อมูลทั้งหมดของทีมจะถูกลบถาวร</p>
+    <ul class="divide-y divide-border">
+      @for (t of store.deleted(); track t.id) {
+      <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div>
+          <strong>{{ t.name }}</strong>
+          @if (t.purgeAt) {
+          <span class="muted text-sm"> · ลบถาวร {{ formatStamp(t.purgeAt).date }}</span>
+          }
+        </div>
+        <button type="button" hlmBtn size="sm" (click)="restore(t)" [attr.aria-label]="'กู้คืนทีม ' + t.name">
+          กู้คืน
+        </button>
+      </li>
+      }
+    </ul>
+  </section>
+  }
+</section>

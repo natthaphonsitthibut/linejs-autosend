@@ -25,6 +25,7 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { formatStamp } from './api';
 import { AuthStore } from './core/state/auth.store';
 import { ConsoleStore } from './core/state/console.store';
+import { TeamStore } from './core/state/team.store';
 import { icons } from './icons';
 import { Qr } from './qr';
 import { ToastHost } from './toast';
@@ -32,7 +33,13 @@ import { ToastHost } from './toast';
 /** Which page a path belongs to, in menu order. */
 /** Menu order, for the slide direction. */
 const pageOf = (url: string) =>
-  url.startsWith('/acknowledgements') ? 2 : url.startsWith('/history') ? 1 : 0;
+  /^\/team(\/|\?|$)/.test(url)
+    ? 3
+    : url.startsWith('/acknowledgements')
+      ? 2
+      : url.startsWith('/history')
+        ? 1
+        : 0;
 
 /**
  * The frame around every page: brand, LINE account, menu, alerts and the connect panel. The pages themselves
@@ -61,6 +68,7 @@ const pageOf = (url: string) =>
 export class App implements OnInit {
   readonly store = inject(ConsoleStore);
   readonly auth = inject(AuthStore);
+  readonly team = inject(TeamStore);
   private readonly router = inject(Router);
   readonly formatStamp = formatStamp;
 
@@ -131,15 +139,17 @@ export class App implements OnInit {
     });
   }
   ngOnInit() {
-    // The console's data loads once someone is logged in (start() runs only once).
-    void this.auth.known().then((me) => {
-      if (me) this.store.start();
-    });
+    void this.boot();
   }
   /** After logging in on the login page. */
   private readonly startOnLogin = effect(() => {
-    if (this.auth.user()) this.store.start();
+    if (this.auth.user()) void this.boot();
   });
+  /** The console's data loads once someone is logged in and has a team to work in (start() runs only once). */
+  private async boot() {
+    if (!(await this.auth.known())) return;
+    if (await this.team.known()) this.store.start();
+  }
   /** Logs this browser out of the console (not the LINE account). */
   signOut() {
     void this.auth.logout();

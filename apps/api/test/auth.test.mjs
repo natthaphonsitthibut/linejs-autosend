@@ -67,7 +67,7 @@ function contract() {
     assert.match(set, /Max-Age=2592000/);
     assert.doesNotMatch(set, /Secure/);
     assert.deepEqual(await (await b.call('GET', '/api/auth/me')).json(), { email: 'somchai@example.com' });
-    assert.equal((await b.call('GET', '/api/schedules')).status, 200);
+    assert.deepEqual(await (await b.call('GET', '/api/workspaces')).json(), []);
   });
 
   test('an e-mail is taken whatever its case; passwords are 8–128 characters; e-mails must look like e-mails', async () => {
@@ -128,15 +128,16 @@ function contract() {
   test('without a valid session every route is refused, except signing up, logging in and the OA webhook', async () => {
     const b = browser();
     for (const path of [
-      '/api/schedules',
-      '/api/deliveries',
+      api.w('/schedules'),
+      api.w('/deliveries'),
       '/api/line/status',
       '/api/auth/me',
-      '/api/oa/acknowledgements',
+      api.w('/oa/acknowledgements'),
+      '/api/workspaces',
     ])
       assert.deepEqual(await error(await b.call('GET', path)), { status: 401, code: 'AUTH_REQUIRED' }, path);
     b.cookie = 'sid=' + 'A'.repeat(43);
-    assert.equal((await b.call('GET', '/api/schedules')).status, 401);
+    assert.equal((await b.call('GET', api.w('/schedules'))).status, 401);
     // Not a 401: the webhook is open to LINE (here it is simply switched off).
     assert.equal((await b.call('POST', '/api/oa/webhook', {})).status, 404);
   });
@@ -151,8 +152,8 @@ function contract() {
     assert.equal(res.status, 204);
     assert.match(res.headers.get('set-cookie'), /^sid=;.*Max-Age=0/);
     one.cookie = ended;
-    assert.equal((await one.call('GET', '/api/schedules')).status, 401);
-    assert.equal((await two.call('GET', '/api/schedules')).status, 200);
+    assert.equal((await one.call('GET', '/api/workspaces')).status, 401);
+    assert.equal((await two.call('GET', '/api/workspaces')).status, 200);
   });
 }
 
@@ -180,7 +181,7 @@ test('an expired session is refused', async () => {
     });
     const cookie = res.headers.get('set-cookie').split(';')[0];
     api2.clock.advance(sessionLifetimeMs + 1000);
-    assert.equal((await fetch(api2.base + '/api/schedules', { headers: { cookie } })).status, 401);
+    assert.equal((await fetch(api2.base + '/api/workspaces', { headers: { cookie } })).status, 401);
   } finally {
     await api2.close();
   }

@@ -5,6 +5,7 @@ import { EventsModule } from '#modules/events/events.module.js';
 import { LineModule } from '#modules/line/line.module.js';
 import { OaModule } from '#modules/oa/oa.module.js';
 import { ScheduleModule } from '#modules/schedule/schedule.module.js';
+import { WorkspaceModule } from '#modules/workspace/workspace.module.js';
 import { ConfigModule } from '#shared/config/config.module.js';
 import { DatabaseModule } from '#shared/database/database.module.js';
 import { DomainErrorFilter } from '#shared/http/domain-error.filter.js';
@@ -17,7 +18,16 @@ export const httpProviders = [
 ];
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, AuthModule, EventsModule, LineModule, ScheduleModule, OaModule],
+  imports: [
+    ConfigModule,
+    DatabaseModule,
+    AuthModule,
+    WorkspaceModule,
+    EventsModule,
+    LineModule,
+    ScheduleModule,
+    OaModule,
+  ],
   providers: httpProviders,
 })
 export class AppModule {}
