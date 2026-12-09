@@ -299,6 +299,49 @@
     gap: 12px;
     flex-wrap: wrap;
     justify-content: flex-end;
+    margin-left: auto;
+  }
+  /** Who is logged in to the console (not the LINE account), and logging out. */
+  .user {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+  }
+  @media (max-width: 600px) {
+    .user {
+      width: 100%;
+      justify-content: flex-end;
+      padding-left: 0;
+      border-left: 0;
+    }
+  }
+  .user-email {
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+    max-width: 22ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .login {
+    min-height: 80vh;
+    display: grid;
+    place-items: center;
+  }
+  .login-card {
+    width: min(100%, 380px);
+    display: grid;
+    gap: 16px;
+    padding: 28px;
+  }
+  .login-card h1 {
+    font-size: 1.375rem;
+    font-weight: 600;
+  }
+  .login .switch {
+    text-align: center;
   }
   .account-id {
     display: flex;
@@ -364,6 +407,9 @@
     display: flex;
     gap: 4px;
     position: relative;
+    /* Three tabs on a phone: keep each label on one line and let the row scroll instead of wrapping. */
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   .tab {
     position: relative;
@@ -378,6 +424,8 @@
     color: var(--ink-2);
     font-size: 0.875rem;
     font-weight: 500;
+    white-space: nowrap;
+    flex: none;
     transition: color var(--fast) var(--ease);
   }
   /* Hover tint sits inside the tab, clear of the underline. */

@@ -5,6 +5,11 @@ import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { AppModule, httpProviders } from '../dist/app.module.js';
+import { AuthModule } from '../dist/modules/auth/auth.module.js';
+import { SessionStore } from '../dist/modules/auth/port/session-store.port.js';
+import { UserStore } from '../dist/modules/auth/port/user-store.port.js';
+import { InMemorySessionStore } from '../dist/modules/auth/repository/in-memory-session-store.repository.js';
+import { InMemoryUserStore } from '../dist/modules/auth/repository/in-memory-user-store.repository.js';
 import { EventsModule } from '../dist/modules/events/events.module.js';
 import { FakeLineGateway } from '../dist/modules/line/gateway/fake-line.gateway.js';
 import { LineModule } from '../dist/modules/line/line.module.js';
@@ -27,7 +32,7 @@ import { InMemoryScheduleRepository } from '../dist/modules/schedule/repository/
 import { ScheduleModule } from '../dist/modules/schedule/schedule.module.js';
 import { DispatchService } from '../dist/modules/schedule/service/dispatch-deliveries.service.js';
 import { AppConfig } from '../dist/shared/config/app-config.js';
-import { SystemClock } from '../dist/shared/clock/clock.js';
+import { Clock, SystemClock } from '../dist/shared/clock/clock.js';
 import { ConfigModule } from '../dist/shared/config/config.module.js';
 import { ChangeFeed } from '../dist/shared/events/change-feed.js';
 
@@ -112,13 +117,24 @@ const config = (databaseUrl, oaSecret = null) =>
  * `databaseUrl` given: the whole AppModule on that PostgreSQL. Omitted: the feature modules with in-memory
  * repositories, so the HTTP contract is checked on every run without a database.
  */
-export async function startApi(databaseUrl, { oaSecret = null } = {}) {
+export async function startApi(databaseUrl, { oaSecret = null, anonymous = false } = {}) {
   const line = new FakeLineGateway({ stepMs: 5, sendDelayMs: 0 });
   const oa = new FakeOaGateway();
+  // Real time, moved forward by hand when a test needs a session to expire.
+  const clock = {
+    offset: 0,
+    now() {
+      return new Date(Date.now() + this.offset);
+    },
+    advance(ms) {
+      this.offset += ms;
+    },
+  };
+  const users = new InMemoryUserStore();
   let builder = databaseUrl
     ? Test.createTestingModule({ imports: [AppModule] })
     : Test.createTestingModule({
-        imports: [ConfigModule, EventsModule, LineModule, ScheduleModule, OaModule],
+        imports: [ConfigModule, AuthModule, EventsModule, LineModule, ScheduleModule, OaModule],
         providers: httpProviders,
       })
         .overrideProvider(ScheduleRepository)
@@ -128,29 +144,54 @@ export async function startApi(databaseUrl, { oaSecret = null } = {}) {
         .overrideProvider(SessionLog)
         .useValue(new InMemorySessionLog())
         .overrideProvider(AcknowledgementLog)
-        .useValue(new InMemoryAcknowledgementLog());
+        .useValue(new InMemoryAcknowledgementLog())
+        .overrideProvider(UserStore)
+        .useValue(users)
+        .overrideProvider(SessionStore)
+        .useValue(new InMemorySessionStore(users));
   builder = builder
     .overrideProvider(AppConfig)
     .useValue(config(databaseUrl, oaSecret))
     .overrideProvider(LineGateway)
     .useValue(line)
     .overrideProvider(OaMessenger)
-    .useValue(oa);
+    .useValue(oa)
+    .overrideProvider(Clock)
+    .useValue(clock);
   const app = (await builder.compile()).createNestApplication({ logger: false, rawBody: true });
   app.get(DispatchService).pauseMs = 0;
   await app.listen(0, '127.0.0.1');
   const base = `http://127.0.0.1:${app.getHttpServer().address().port}`;
+  // Signed in as the owner unless `anonymous`: every request below carries the session cookie.
+  let cookie = '';
+  const signIn = async () => {
+    const res = await fetch(base + '/api/auth/signup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com', password: 'owner-password' }),
+    });
+    cookie = (res.headers.get('set-cookie') ?? '').split(';')[0];
+  };
+  if (!anonymous) await signIn();
   const send =
     (method) =>
     (path, body, headers = {}) =>
       fetch(base + path, {
         method,
-        headers: body === undefined ? headers : { 'content-type': 'application/json', ...headers },
+        headers: {
+          ...(cookie ? { cookie } : {}),
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...headers,
+        },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
   const api = {
     line,
     oa,
+    clock,
+    get cookie() {
+      return cookie;
+    },
     app,
     base,
     get: (path, headers) => send('GET')(path, undefined, headers),
@@ -167,8 +208,10 @@ export async function startApi(databaseUrl, { oaSecret = null } = {}) {
       await app
         .get(DataSource)
         .query(
-          'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements RESTART IDENTITY',
+          'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements, user_sessions, users RESTART IDENTITY',
         );
+      clock.offset = 0;
+      if (!anonymous) await signIn();
       oa.replies.length = 0;
       oa.names.clear();
       oa.replyError = null;
@@ -181,7 +224,7 @@ export async function startApi(databaseUrl, { oaSecret = null } = {}) {
     /** Opens the event stream, runs `work`, and returns the first event of `type`. */
     async events(work, type) {
       const controller = new AbortController();
-      const res = await fetch(base + '/api/events', { signal: controller.signal });
+      const res = await fetch(base + '/api/events', { signal: controller.signal, headers: { cookie } });
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       await work();
       let text = '';

@@ -1,4 +1,5 @@
 import type { DataSourceOptions } from 'typeorm';
+import { UserEntity, UserSessionEntity } from '#modules/auth/model/user.entity.js';
 import { SessionEventEntity } from '#modules/line/model/session-event.entity.js';
 import { AcknowledgementEntity } from '#modules/oa/model/acknowledgement.entity.js';
 import { DeliveryEntity } from '#modules/schedule/model/delivery.entity.js';
@@ -8,6 +9,7 @@ import { CreateSessionEvents1797000000000 } from './migrations/1797000000000-cre
 import { AddDeliveryCheckedAt1797100000000 } from './migrations/1797100000000-add-delivery-checked-at.js';
 import { CreateCaseAcknowledgements1797200000000 } from './migrations/1797200000000-create-case-acknowledgements.js';
 import { AddScheduleKind1797300000000 } from './migrations/1797300000000-add-schedule-kind.js';
+import { CreateUsers1797400000000 } from './migrations/1797400000000-create-users.js';
 
 export const entities = [
   ScheduleEntity,
@@ -15,6 +17,8 @@ export const entities = [
   DeliveryEntity,
   SessionEventEntity,
   AcknowledgementEntity,
+  UserEntity,
+  UserSessionEntity,
 ];
 export const migrations = [
   CreateSchedules1796900000000,
@@ -22,6 +26,7 @@ export const migrations = [
   AddDeliveryCheckedAt1797100000000,
   CreateCaseAcknowledgements1797200000000,
   AddScheduleKind1797300000000,
+  CreateUsers1797400000000,
 ];
 
 /** Migrations run on start so the owner never has to type a command; synchronize stays off. */

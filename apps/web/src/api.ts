@@ -32,6 +32,14 @@ export type {
 };
 
 export class ApiError extends Error {}
+/** The session is missing or expired (401): the console sends the owner to the login page. */
+export class AuthRequiredError extends ApiError {}
+
+let unauthorized: (() => void) | null = null;
+/** Called on every 401 from an API call (set once by the auth store). */
+export function onUnauthorized(handler: () => void) {
+  unauthorized = handler;
+}
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -46,6 +54,10 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   } catch {
     throw new ApiError('ไม่สามารถติดต่อเซิร์ฟเวอร์ได้');
   }
+  if (res.status === 401 && !url.startsWith('/api/auth/')) {
+    unauthorized?.();
+    throw new AuthRequiredError('โปรดเข้าสู่ระบบ');
+  }
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { error?: { message?: unknown } } | null;
     throw new ApiError(
@@ -56,6 +68,16 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 }
 
 const target = ({ groupId, groupName, message }: Target): Target => ({ groupId, groupName, message });
+
+export interface Me {
+  email: string;
+}
+export const auth = {
+  me: () => call<Me>('GET', '/api/auth/me'),
+  signup: (email: string, password: string) => call<Me>('POST', '/api/auth/signup', { email, password }),
+  login: (email: string, password: string) => call<Me>('POST', '/api/auth/login', { email, password }),
+  logout: () => call<undefined>('POST', '/api/auth/logout'),
+};
 
 export const api = {
   settings: () => call<Settings>('GET', '/api/settings'),
