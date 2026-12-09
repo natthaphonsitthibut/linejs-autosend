@@ -15,6 +15,7 @@ const toDelivery = (r: DeliveryEntity): Delivery => ({
   status: r.status,
   receipt: r.receipt,
   note: r.note,
+  checkedAt: r.checkedAt?.toISOString() ?? null,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 });
@@ -31,7 +32,7 @@ export class TypeOrmDeliveryJournal extends DeliveryJournal {
       `INSERT INTO deliveries (run_key, schedule_id, schedule_name, trigger, group_id, group_name, body, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'sending')
        ON CONFLICT (run_key, group_id) DO UPDATE
-         SET status = 'sending', body = EXCLUDED.body, note = NULL, updated_at = now()
+         SET status = 'sending', body = EXCLUDED.body, note = NULL, checked_at = NULL, updated_at = now()
          WHERE deliveries.status = 'failed'
        RETURNING id`,
       [c.runKey, c.scheduleId, c.scheduleName, c.trigger, c.groupId, c.groupName, c.body],
@@ -62,6 +63,16 @@ export class TypeOrmDeliveryJournal extends DeliveryJournal {
     return (await this.db.manager.find(DeliveryEntity, { order: { id: 'DESC' }, take: limit })).map(
       toDelivery,
     );
+  }
+  async check(id: number, arrived: boolean, note: string) {
+    // One conditional UPDATE: of two owners settling the same row at once, only the first still finds it unknown.
+    const result = await this.db
+      .createQueryBuilder()
+      .update(DeliveryEntity)
+      .set({ status: arrived ? 'sent' : 'failed', note, checkedAt: () => 'now()', updatedAt: () => 'now()' })
+      .where('id = :id AND status = :unknown', { id, unknown: 'unknown' })
+      .execute();
+    return result.affected ? this.get(id) : null;
   }
   async settleInterrupted() {
     const r = await this.db.manager.update(

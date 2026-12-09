@@ -41,10 +41,13 @@ export class HistoryPage {
   resend(d: Delivery) {
     void this.store.resend(d);
   }
-  asking(kind: 'resend', id: number) {
+  check(d: Delivery, arrived: boolean) {
+    void this.store.check(d, arrived);
+  }
+  asking(kind: 'resend' | 'check', id: number) {
     return this.store.asking(kind, id);
   }
-  ask(kind: 'resend', id: number) {
+  ask(kind: 'resend' | 'check', id: number) {
     this.store.ask(kind, id);
   }
   toggleOpen(id: number) {

@@ -18,6 +18,7 @@ import { ListDeliveriesService } from './service/list-deliveries.service.js';
 import { ListSchedulesService } from './service/list-schedules.service.js';
 import { PreviewMessageService } from './service/preview-message.service.js';
 import { ResendDeliveryService } from './service/resend-delivery.service.js';
+import { CheckDeliveryService } from './service/check-delivery.service.js';
 import { RunDueSchedulesService } from './service/run-due-schedules.service.js';
 import { SendScheduleNowService } from './service/send-schedule-now.service.js';
 import { TestSendService } from './service/test-send.service.js';
@@ -51,6 +52,7 @@ import { UpdateScheduleService } from './service/update-schedule.service.js';
     PreviewMessageService,
     ListDeliveriesService,
     ResendDeliveryService,
+    CheckDeliveryService,
   ],
 })
 export class ScheduleModule {}

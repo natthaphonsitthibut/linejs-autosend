@@ -14,7 +14,7 @@ import {
 } from '../../api';
 import { Toasts } from '../../toast';
 
-export type Confirm = { kind: 'send' | 'remove' | 'resend' | 'logout'; id: number } | null;
+export type Confirm = { kind: 'send' | 'remove' | 'resend' | 'check' | 'logout'; id: number } | null;
 
 /** What a session check tells the owner. */
 const sessionToast: Record<SessionState['state'], [string, 'ok' | 'info' | 'error']> = {
@@ -345,6 +345,21 @@ export class ConsoleStore implements OnDestroy {
       await this.refreshSoon();
     } catch (e) {
       this.toasts.show(text(e), 'error');
+    }
+  }
+  /** Settles a delivery LINE never confirmed, after the owner looked in the group. */
+  async check(d: Delivery, arrived: boolean) {
+    this.confirm.set(null);
+    try {
+      await api.check(d.id, arrived);
+      this.toasts.show(
+        arrived ? `บันทึกแล้วว่าข้อความถึง "${d.groupName}"` : `บันทึกแล้วว่าข้อความไม่ถึง "${d.groupName}" ส่งอีกครั้งได้`,
+        arrived ? 'ok' : 'info',
+      );
+      await this.loadHistory();
+    } catch (e) {
+      this.toasts.show(text(e), 'error');
+      await this.loadHistory();
     }
   }
   testSent(group: string) {

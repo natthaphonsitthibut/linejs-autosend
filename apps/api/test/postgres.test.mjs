@@ -112,6 +112,29 @@ test('claim → send → finish, retry after failure, unknown not reclaimed, res
   assert.deepEqual(await w.journal.get(latest.id), latest);
 });
 
+test(
+  'settling an unknown delivery: one of two racing owners wins, and only unknown rows change',
+  opts,
+  async () => {
+    const w = setup(repos());
+    const s = await w.schedules.create(input());
+    w.line.sendError = (id) => (id === group(1) ? new Error('no receipt') : null);
+    await run(w.dispatch, w.dispatch.claims(s, s.targets, at(4)));
+    const rows = Object.fromEntries((await w.journal.recent(3)).map((d) => [d.groupId, d]));
+    const unknown = rows[group(1)];
+    const results = await Promise.all([
+      w.journal.check(unknown.id, true, 'a'),
+      w.journal.check(unknown.id, false, 'b'),
+    ]);
+    assert.equal(results.filter(Boolean).length, 1);
+    const after = await w.journal.get(unknown.id);
+    assert.ok(after.checkedAt);
+    assert.ok(['sent', 'failed'].includes(after.status));
+    assert.equal(await w.journal.check(rows[group(2)].id, true, 'x'), null);
+    assert.equal(await w.journal.check(999, true, 'x'), null);
+  },
+);
+
 // One contract for the session log, run against the in-memory fake and PostgreSQL, so the fake cannot lie.
 const logs = [
   ['in-memory', () => new InMemorySessionLog(), {}],

@@ -18,6 +18,8 @@ export interface Delivery {
   status: DeliveryStatus;
   receipt: string | null;
   note: string | null;
+  /** When the owner checked an `unknown` delivery in the group and settled it; null otherwise. */
+  checkedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

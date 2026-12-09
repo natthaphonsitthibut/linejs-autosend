@@ -29,7 +29,11 @@ const control = () => join(process.env['E2E_DATA_DIR'] ?? '', 'fake-line.json');
 export function dropSession(kind: 'logged-out' | 'revoked' | 'network') {
   writeFileSync(control(), JSON.stringify({ verify: kind }));
 }
-/** The fake's session checks pass again. */
+/** From now on the fake's sends go out but LINE never confirms them: they end as "รอตรวจสอบ". */
+export function unconfirmSends() {
+  writeFileSync(control(), JSON.stringify({ send: 'unconfirmed' }));
+}
+/** The fake's session checks and sends work again. */
 export function restoreSession() {
   rmSync(control(), { force: true });
 }

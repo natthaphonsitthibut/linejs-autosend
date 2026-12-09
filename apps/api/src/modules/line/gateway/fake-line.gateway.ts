@@ -1,6 +1,6 @@
 import type { Account, Group, LoginState } from '#modules/line/model/account.js';
 import { readFileSync } from 'node:fs';
-import { BeforeSendError, SessionError } from '#modules/line/model/line.errors.js';
+import { BeforeSendError, SendUnconfirmed, SessionError } from '#modules/line/model/line.errors.js';
 import type { SessionErrorKind } from '#modules/line/model/session.js';
 import { LineGateway } from '#modules/line/port/line-gateway.port.js';
 
@@ -10,8 +10,9 @@ export interface FakeLineOptions {
   /** How long one send takes. */
   sendDelayMs?: number;
   /**
-   * A JSON file read on every session check: { "verify": "logged-out" | "revoked" | "network" | "unknown" } makes
-   * the check fail that way, no file = pass. Lets browser journeys drop the session (LINE_FAKE=1 only).
+   * A JSON file read on every session check and send: { "verify": "logged-out" | "revoked" | "network" | "unknown" }
+   * makes the check fail that way; { "send": "unconfirmed" } makes sends go out without LINE's receipt (outcome
+   * unknown). No file = everything works. Lets browser journeys steer the fake account (LINE_FAKE=1 only).
    */
   controlFile?: string;
 }
@@ -101,21 +102,25 @@ export class FakeLineGateway extends LineGateway {
     if (controlled) throw new SessionError(controlled, 'simulated by the fake LINE account');
     if (!this.name) throw new SessionError('logged-out', 'not authenticated');
   }
-  private controlled(): SessionErrorKind | null {
-    if (!this.controlFile) return null;
-    let verify: unknown;
+  private control(): { verify?: unknown; send?: unknown } {
+    if (!this.controlFile) return {};
     try {
-      verify = (JSON.parse(readFileSync(this.controlFile, 'utf8')) as { verify?: unknown }).verify;
+      return JSON.parse(readFileSync(this.controlFile, 'utf8')) as { verify?: unknown; send?: unknown };
     } catch {
-      return null;
+      return {};
     }
+  }
+  private controlled(): SessionErrorKind | null {
+    const { verify } = this.control();
     return verify === 'logged-out' || verify === 'revoked' || verify === 'network' || verify === 'unknown'
       ? verify
       : null;
   }
   async send(groupId: string, text: string) {
     if (this.sendDelayMs) await new Promise((r) => setTimeout(r, this.sendDelayMs));
-    const error = this.sendError(groupId);
+    const error =
+      this.sendError(groupId) ??
+      (this.control().send === 'unconfirmed' ? new SendUnconfirmed('receipt', 'to: missing') : null);
     if (error instanceof BeforeSendError) throw error;
     this.sent.push({ groupId, text });
     if (error) throw error;

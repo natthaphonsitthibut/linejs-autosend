@@ -12,6 +12,7 @@ export const deliveryResponse = z.strictObject({
   status: z.enum(['sending', 'sent', 'failed', 'unknown']),
   receipt: z.string().nullable(),
   note: z.string().nullable(),
+  checkedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

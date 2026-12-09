@@ -26,6 +26,13 @@ export class DeliveryNotFound extends DomainError {
     super('DELIVERY_NOT_FOUND', 'ไม่พบรายการส่งที่ระบุ');
   }
 }
+/** Only an `unknown` delivery can be settled by the owner; the others already have an outcome. */
+export class DeliveryNotCheckable extends DomainError {
+  readonly kind = 'conflict';
+  constructor() {
+    super('DELIVERY_NOT_CHECKABLE', 'ยืนยันผลได้เฉพาะรายการที่รอตรวจสอบ');
+  }
+}
 /** Sending again is only for deliveries that failed or are unknown; sent or in-flight ones would duplicate. */
 export class DeliveryNotResendable extends DomainError {
   readonly kind = 'conflict';

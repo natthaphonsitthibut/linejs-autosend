@@ -11,7 +11,7 @@ import {
   sessionStateResponse,
 } from '../dist/modules/line/dto/line.response.js';
 import { SessionError } from '../dist/modules/line/model/line.errors.js';
-import { deliveriesResponse } from '../dist/modules/schedule/dto/delivery.response.js';
+import { deliveriesResponse, deliveryResponse } from '../dist/modules/schedule/dto/delivery.response.js';
 import {
   previewResponse,
   scheduleResponse,
@@ -285,6 +285,55 @@ function contract() {
       code: 'DELIVERY_NOT_FOUND',
       message: 'ไม่พบรายการส่งที่ระบุ',
     });
+  });
+
+  test('the owner settles an unconfirmed delivery after checking the group: arrived, or not (then resend)', async () => {
+    const s = await (await api.post('/api/schedules', input())).json();
+    await api.connect();
+    api.line.sendError = (id) => (id === group(3) ? null : new Error('no receipt'));
+    await api.post(`/api/schedules/${s.id}/send`);
+    await until(async () =>
+      (await (await api.get('/api/deliveries')).json()).every((d) => d.status !== 'sending'),
+    );
+    api.line.sendError = () => null;
+    const rows = Object.fromEntries(
+      (await (await api.get('/api/deliveries')).json()).map((d) => [d.groupId, d]),
+    );
+    const [arrived, missing, sent] = [rows[group(1)], rows[group(2)], rows[group(3)]];
+    assert.deepEqual(
+      [arrived.status, missing.status, sent.status, arrived.checkedAt],
+      ['unknown', 'unknown', 'sent', null],
+    );
+
+    const ok = await api.post(`/api/deliveries/${arrived.id}/check`, { arrived: true });
+    assert.equal(ok.status, 200);
+    const checked = deliveryResponse.parse(await ok.json());
+    assert.equal(checked.status, 'sent');
+    assert.equal(checked.note, 'ตรวจสอบในกลุ่มแล้ว: ข้อความถึงกลุ่ม');
+    assert.ok(checked.checkedAt);
+    assert.equal(checked.receipt, null);
+
+    const no = deliveryResponse.parse(
+      await (await api.post(`/api/deliveries/${missing.id}/check`, { arrived: false })).json(),
+    );
+    assert.deepEqual([no.status, no.note], ['failed', 'ตรวจสอบในกลุ่มแล้ว: ข้อความไม่ถึงกลุ่ม ส่งอีกครั้งได้']);
+    assert.equal((await api.post(`/api/deliveries/${missing.id}/resend`)).status, 202);
+
+    for (const id of [arrived.id, sent.id]) {
+      assert.deepEqual(await failure(await api.post(`/api/deliveries/${id}/check`, { arrived: true })), {
+        status: 409,
+        code: 'DELIVERY_NOT_CHECKABLE',
+        message: 'ยืนยันผลได้เฉพาะรายการที่รอตรวจสอบ',
+      });
+    }
+    assert.deepEqual(await failure(await api.post('/api/deliveries/999/check', { arrived: true })), {
+      status: 404,
+      code: 'DELIVERY_NOT_FOUND',
+      message: 'ไม่พบรายการส่งที่ระบุ',
+    });
+    for (const body of [{}, { arrived: 'yes' }, { arrived: true, extra: 1 }]) {
+      assert.equal((await failure(await api.post(`/api/deliveries/${missing.id}/check`, body))).status, 400);
+    }
   });
 
   test('the event stream says what changed, never the data', async () => {

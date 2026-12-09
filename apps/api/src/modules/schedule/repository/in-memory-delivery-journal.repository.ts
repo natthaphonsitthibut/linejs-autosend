@@ -12,7 +12,7 @@ export class InMemoryDeliveryJournal extends DeliveryJournal {
     const found = this.rows.find((r) => r.runKey === c.runKey && r.groupId === c.groupId);
     if (found) {
       if (found.status !== 'failed') return false;
-      Object.assign(found, { status: 'sending', body: c.body, note: null, updatedAt: now });
+      Object.assign(found, { status: 'sending', body: c.body, note: null, checkedAt: null, updatedAt: now });
       return true;
     }
     this.rows.push({
@@ -21,6 +21,7 @@ export class InMemoryDeliveryJournal extends DeliveryJournal {
       status: 'sending',
       receipt: null,
       note: null,
+      checkedAt: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -44,6 +45,13 @@ export class InMemoryDeliveryJournal extends DeliveryJournal {
   }
   async recent(limit: number) {
     return copy([...this.rows].reverse().slice(0, limit));
+  }
+  async check(id: number, arrived: boolean, note: string) {
+    const r = this.rows.find((x) => x.id === id && x.status === 'unknown');
+    if (!r) return null;
+    const now = new Date().toISOString();
+    Object.assign(r, { status: arrived ? 'sent' : 'failed', note, checkedAt: now, updatedAt: now });
+    return copy(r);
   }
   async settleInterrupted() {
     const stuck = this.rows.filter((r) => r.status === 'sending');

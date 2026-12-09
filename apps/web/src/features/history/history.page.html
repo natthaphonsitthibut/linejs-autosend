@@ -65,20 +65,37 @@
             <span class="status" [attr.data-status]="d.status">{{ statusLabel[d.status] }}</span>
             @if (d.note) { <span class="note">{{ d.note }}</span> }
           </td>
-          <td hlmTd class="row-actions" [class.asking]="asking('resend', d.id)">
+          <td hlmTd class="row-actions" [class.asking]="asking('resend', d.id) || asking('check', d.id)">
             @if (asking('resend', d.id)) {
             <div class="confirm" role="group" aria-label="ยืนยันการส่งอีกครั้ง">
-              <span
-                >{{ d.status === 'unknown' ? 'อาจเป็นการส่งซ้ำ โปรดตรวจสอบในกลุ่มก่อน' : 'ส่งข้อความนี้อีกครั้ง' }}</span
-              >
+              <span>ส่งข้อความนี้อีกครั้ง</span>
               <button type="button" hlmBtn variant="default" size="sm" (click)="resend(d)">ยืนยันการส่ง</button>
               <button type="button" hlmBtn variant="ghost" size="sm" (click)="confirm.set(null)">
                 ยกเลิก
               </button>
             </div>
-            } @if (d.status === 'failed' || d.status === 'unknown') {
+            } @else if (asking('check', d.id)) {
+            <div class="confirm" role="group" aria-label="ข้อความถึงกลุ่มหรือไม่">
+              <span>ข้อความถึงกลุ่มไหม</span>
+              <button type="button" hlmBtn variant="default" size="sm" (click)="check(d, true)">ถึงแล้ว</button>
+              <button type="button" hlmBtn size="sm" (click)="check(d, false)">ไม่ถึง</button>
+              <button type="button" hlmBtn variant="ghost" size="sm" (click)="confirm.set(null)">
+                ยกเลิก
+              </button>
+            </div>
+            } @if (d.status === 'failed') {
             <button type="button" hlmBtn size="sm" [disabled]="!loggedIn()" (click)="ask('resend', d.id)">
               <ng-icon name="lucideSend" />ส่งอีกครั้ง
+            </button>
+            } @else if (d.status === 'unknown') {
+            <button
+              type="button"
+              hlmBtn
+              size="sm"
+              title="ดูในกลุ่ม LINE ว่าข้อความถึงหรือไม่ แล้วบันทึกผล"
+              (click)="ask('check', d.id)"
+            >
+              <ng-icon name="lucideCircleCheck" />ยืนยันผล
             </button>
             }
             <button

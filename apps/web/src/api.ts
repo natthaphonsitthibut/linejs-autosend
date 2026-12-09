@@ -74,6 +74,8 @@ export const api = {
     call<{ text: string }>('POST', '/api/preview', { ...target(t), scheduleName, time }),
   history: () => call<Delivery[]>('GET', '/api/deliveries'),
   resend: (id: number) => call<{ groups: number }>('POST', `/api/deliveries/${id}/resend`),
+  /** The owner looked in the group: did the unconfirmed message arrive? */
+  check: (id: number, arrived: boolean) => call<Delivery>('POST', `/api/deliveries/${id}/check`, { arrived }),
 };
 
 /** Monday-first, as people read a week in Thailand. Values are JS weekdays (0 = Sunday). */

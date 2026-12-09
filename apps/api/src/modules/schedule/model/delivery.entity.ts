@@ -38,6 +38,9 @@ export class DeliveryEntity {
   @Column({ name: 'note', type: 'text', nullable: true })
   note!: string | null;
 
+  @Column({ name: 'checked_at', type: 'timestamptz', nullable: true })
+  checkedAt!: Date | null;
+
   @Column({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 
