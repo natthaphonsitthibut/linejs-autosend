@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
   signal,
@@ -21,8 +22,8 @@ import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { icons } from '@core/ui/icons';
 import { GroupCombobox } from '@features/rounds/ui/group-combobox';
 import { TimePicker } from '@features/rounds/ui/time-picker';
+import { RoundsStore } from '@features/rounds/data/rounds.store';
 import {
-  api,
   ApiError,
   type Group,
   type ScheduleInput,
@@ -66,7 +67,7 @@ const longDate = new Intl.DateTimeFormat('th-TH', {
 
 /** Create or edit one round: name, time, days, groups and each group's message. */
 @Component({
-  selector: 'app-editor',
+  selector: 'app-round-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NgIcon,
@@ -84,9 +85,10 @@ const longDate = new Intl.DateTimeFormat('th-TH', {
   ],
   viewProviders: [icons],
   providers: [provideBrnCalendarI18n(thaiCalendar)],
-  templateUrl: './editor.html',
+  templateUrl: './round-form.html',
 })
-export class Editor implements OnInit {
+export class RoundForm implements OnInit {
+  private readonly rounds = inject(RoundsStore);
   readonly schedule = input<ScheduleView | null>(null);
   readonly groups = input.required<Group[]>();
   readonly groupsError = input('');
@@ -205,7 +207,7 @@ export class Editor implements OnInit {
     if (!t) return;
     try {
       this.edit(i, {
-        preview: (await api.preview(t, this.name() || 'รอบการส่ง', this.time())).text,
+        preview: await this.rounds.preview(t, this.name() || 'รอบการส่ง', this.time()),
         note: '',
       });
     } catch (e) {
@@ -217,7 +219,7 @@ export class Editor implements OnInit {
     if (!t) return;
     this.edit(i, { confirming: false, note: '' });
     try {
-      await api.testSend(t, this.name() || 'การส่งทดสอบ', this.sender());
+      await this.rounds.testSend(t, this.name() || 'การส่งทดสอบ', this.sender());
       this.sent.emit(t.groupName || t.groupId);
     } catch (e) {
       this.edit(i, { note: message(e) });
@@ -241,7 +243,7 @@ export class Editor implements OnInit {
     this.error.set('');
     try {
       const s = this.schedule();
-      this.saved.emit(s ? await api.update(s.id, input) : await api.create(input));
+      this.saved.emit(await this.rounds.save(s?.id ?? null, input));
     } catch (e) {
       this.error.set(message(e));
     } finally {

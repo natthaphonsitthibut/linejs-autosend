@@ -11,7 +11,7 @@ import {
 import { Router } from '@angular/router';
 import type { ScheduleView } from '@core/api/api.client';
 import { ConsoleStore } from '@core/state/console.store';
-import { Editor } from '@features/rounds/ui/editor';
+import { RoundForm } from '@features/rounds/round-form';
 
 /**
  * /rounds/new and /rounds/:id/edit. Waits for the rounds to load (a reload lands here first), and goes back to
@@ -20,11 +20,11 @@ import { Editor } from '@features/rounds/ui/editor';
 @Component({
   selector: 'app-round-editor-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Editor],
+  imports: [RoundForm],
   template: `
     @if (store.settings(); as st) {
       @if (!id() || schedule()) {
-        <app-editor
+        <app-round-form
           [schedule]="schedule()"
           [groups]="store.groups()"
           [groupsError]="store.groupsError()"
