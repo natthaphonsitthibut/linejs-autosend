@@ -1,5 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
-import { type Team, teams, useTeam } from '../../api';
+import { type Team, teams, useTeam } from '@core/api/api.client';
 
 const storageKey = 'team';
 

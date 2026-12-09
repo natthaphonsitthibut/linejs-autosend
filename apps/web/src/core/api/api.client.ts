@@ -5,21 +5,21 @@ import type {
   LoginStateResponse as LoginState,
   SessionEventResponse as SessionEvent,
   SessionStateResponse as SessionState,
-} from '../../api/src/modules/line/dto/line.response';
-import type { AcknowledgementsResponse, OaChannelResponse } from '../../api/src/modules/oa/dto/oa.response';
-import type { DeliveryResponse as Delivery } from '../../api/src/modules/schedule/dto/delivery.response';
+} from '@api/line/dto/line.response';
+import type { AcknowledgementsResponse, OaChannelResponse } from '@api/oa/dto/oa.response';
+import type { DeliveryResponse as Delivery } from '@api/schedule/dto/delivery.response';
 import type {
   ScheduleResponse as ScheduleView,
   SettingsResponse as Settings,
-} from '../../api/src/modules/schedule/dto/schedule.response';
-import type { ScheduleInput, Target } from '../../api/src/modules/schedule/model/schedule';
+} from '@api/schedule/dto/schedule.response';
+import type { ScheduleInput, Target } from '@api/schedule/model/schedule';
 import type {
   InvitationListItem as PendingInvitation,
   InvitationResponse as Invitation,
   MemberResponse as Member,
   NewInvitationResponse as NewInvitation,
   WorkspaceResponse as Team,
-} from '../../api/src/modules/workspace/dto/workspace.response';
+} from '@api/workspace/dto/workspace.response';
 
 /** One person acknowledging one case in a LINE group (pressed under the OA's case card). */
 type Acknowledgement = AcknowledgementsResponse[number];

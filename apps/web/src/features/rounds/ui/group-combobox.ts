@@ -11,8 +11,8 @@ import {
 import { NgIcon } from '@ng-icons/core';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import type { Group } from './api';
-import { icons } from './icons';
+import type { Group } from '@core/api/api.client';
+import { icons } from '@core/ui/icons';
 
 /**
  * Searchable multi-select for LINE groups. The field is spartan's input group; the list stays a hand-built

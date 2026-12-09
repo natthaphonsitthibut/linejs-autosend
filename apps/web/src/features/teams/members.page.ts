@@ -17,11 +17,11 @@ import {
   type PendingInvitation,
   roleLabel,
   teams,
-} from '../../api';
-import { AuthStore } from '../../core/state/auth.store';
-import { ConsoleStore, text } from '../../core/state/console.store';
-import { TeamStore } from '../../core/state/team.store';
-import { Toasts } from '../../toast';
+} from '@core/api/api.client';
+import { AuthStore } from '@core/state/auth.store';
+import { ConsoleStore, text } from '@core/state/console.store';
+import { TeamStore } from '@core/state/team.store';
+import { Toasts } from '@core/ui/toast';
 
 type Ask = { kind: 'remove' | 'transfer' | 'leave' | 'delete' | 'account' | 'oa'; id: number } | null;
 

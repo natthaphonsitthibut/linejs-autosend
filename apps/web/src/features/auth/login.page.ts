@@ -5,8 +5,8 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { ApiError } from '../../api';
-import { AuthStore } from '../../core/state/auth.store';
+import { ApiError } from '@core/api/api.client';
+import { AuthStore } from '@core/state/auth.store';
 
 /** /login: log in with e-mail and password, or create an account. */
 @Component({

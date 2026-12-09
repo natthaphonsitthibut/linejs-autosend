@@ -1,6 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { auth, type Me, onUnauthorized } from '../../api';
+import { auth, type Me, onUnauthorized } from '@core/api/api.client';
 
 /** Who is logged in (undefined until asked once), and logging in, signing up and out. */
 @Injectable({ providedIn: 'root' })

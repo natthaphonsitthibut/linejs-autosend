@@ -5,10 +5,10 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { formatStamp, roleLabel, type Team, teams } from '../../api';
-import { text } from '../../core/state/console.store';
-import { TeamStore } from '../../core/state/team.store';
-import { Toasts } from '../../toast';
+import { formatStamp, roleLabel, type Team, teams } from '@core/api/api.client';
+import { text } from '@core/state/console.store';
+import { TeamStore } from '@core/state/team.store';
+import { Toasts } from '@core/ui/toast';
 
 /** /teams: the person's teams (pick one to work in), a new team, and deleted teams the owner can restore. */
 @Component({

@@ -23,13 +23,13 @@ import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
-import { formatStamp } from './api';
-import { AuthStore } from './core/state/auth.store';
-import { ConsoleStore } from './core/state/console.store';
-import { TeamStore } from './core/state/team.store';
-import { icons } from './icons';
-import { Qr } from './qr';
-import { ToastHost } from './toast';
+import { formatStamp } from '@core/api/api.client';
+import { AuthStore } from '@core/state/auth.store';
+import { ConsoleStore } from '@core/state/console.store';
+import { TeamStore } from '@core/state/team.store';
+import { icons } from '@core/ui/icons';
+import { Qr } from '@core/ui/qr';
+import { ToastHost } from '@core/ui/toast';
 
 /** Which page a path belongs to, in menu order. */
 /** Menu order, for the slide direction. */

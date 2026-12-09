@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
-import { formatStamp } from '../../api';
-import { ConsoleStore } from '../../core/state/console.store';
+import { formatStamp } from '@core/api/api.client';
+import { ConsoleStore } from '@core/state/console.store';
 
 /** /acknowledgements: who pressed "รับทราบ" under which case card in LINE, newest first, live. */
 @Component({

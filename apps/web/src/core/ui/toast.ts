@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, Injectable, inject, signal } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
-import { icons } from './icons';
+import { icons } from '@core/ui/icons';
 
 export interface Toast {
   id: number;
