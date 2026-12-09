@@ -25,6 +25,9 @@ export const accountStatusResponse = z.strictObject({
   loggedIn: z.boolean(),
   displayName: z.string().nullable(),
   pictureUrl: z.url().nullable(),
+  /** The e-mail of the member who connected it (their phone scanned the QR), and when. */
+  connectedBy: z.string().nullable(),
+  connectedAt: z.iso.datetime().nullable(),
   login: loginStateResponse,
   session: sessionStateResponse,
 });

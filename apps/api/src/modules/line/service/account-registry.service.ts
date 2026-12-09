@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { LineAccountNotFound } from '#modules/line/model/line.errors.js';
-import type { LineAccount } from '#modules/line/model/line-account.js';
+import type { Connector, LineAccount } from '#modules/line/model/line-account.js';
 import type { LineGateway } from '#modules/line/port/line-gateway.port.js';
 import { LineAccountStore } from '#modules/line/port/line-account-store.port.js';
 import { LineGateways } from '#modules/line/port/line-gateways.port.js';
@@ -17,6 +17,8 @@ import { SessionMonitor } from './session-monitor.service.js';
 @Injectable()
 export class AccountRegistry implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly monitors = new Map<number, SessionMonitor>();
+  /** Who asked for the QR in progress, per account: recorded as the connector once LINE confirms the login. */
+  private readonly starters = new Map<number, Connector>();
   private timer?: NodeJS.Timeout;
   private readonly log = new Logger('Session');
   constructor(
@@ -44,6 +46,33 @@ export class AccountRegistry implements OnApplicationBootstrap, OnApplicationShu
     }
     return monitor;
   }
+  /** Who asked for the account's QR in progress, if anyone. */
+  starter(account: LineAccount) {
+    return this.starters.get(account.id) ?? null;
+  }
+  startedBy(account: LineAccount, who: Connector | null) {
+    if (who) this.starters.set(account.id, who);
+    else this.starters.delete(account.id);
+  }
+  /**
+   * Once the login in progress has ended: done → whoever asked for the QR is recorded as the connector; failed or
+   * cancelled → nobody is. Returns the account as it now stands.
+   */
+  async settle(account: LineAccount): Promise<LineAccount> {
+    const who = this.starters.get(account.id);
+    const step = this.line(account).loginState().step;
+    if (!who || step === 'starting' || step === 'scan' || step === 'pin') return account;
+    this.starters.delete(account.id);
+    if (step !== 'done') return account;
+    const at = this.clock.now().toISOString();
+    await this.accounts.setConnector(account.workspaceId, account.id, { ...who, at });
+    return { ...account, connectedBy: who, connectedAt: at };
+  }
+  /** The account's connection ended: nobody is its connector any more. */
+  async forgetConnector(account: LineAccount) {
+    this.starters.delete(account.id);
+    await this.accounts.setConnector(account.workspaceId, account.id, null);
+  }
   /** A team's first account made after the server started still inherits the session saved before accounts existed. */
   async adoptLegacy(account: LineAccount) {
     if ((await this.accounts.oldest())?.id === account.id) await this.gateways.adoptLegacy(account.id);
@@ -52,6 +81,7 @@ export class AccountRegistry implements OnApplicationBootstrap, OnApplicationShu
   async forget(account: LineAccount) {
     await this.gateways.forget(account.id);
     this.monitors.delete(account.id);
+    await this.forgetConnector(account);
     this.events.emit('account', account.workspaceId);
   }
 

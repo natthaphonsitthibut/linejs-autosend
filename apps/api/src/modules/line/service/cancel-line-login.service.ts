@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ChangeFeed } from '#shared/events/change-feed.js';
 import { AccountRegistry } from './account-registry.service.js';
 
-/** Stops a login in progress, or clears a finished one from the console. */
+/** Stops a login in progress (nobody is recorded as its connector), or clears a finished one from the console. */
 @Injectable()
 export class CancelLineLoginService {
   constructor(
@@ -10,7 +10,9 @@ export class CancelLineLoginService {
     private readonly events: ChangeFeed,
   ) {}
   async execute(workspaceId: number, accountId: number) {
-    this.registry.line(await this.registry.of(workspaceId, accountId)).cancelLogin();
+    const account = await this.registry.of(workspaceId, accountId);
+    this.registry.line(account).cancelLogin();
+    await this.registry.settle(account);
     this.events.emit('account', workspaceId);
   }
 }

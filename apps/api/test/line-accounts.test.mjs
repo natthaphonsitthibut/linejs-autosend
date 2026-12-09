@@ -7,6 +7,7 @@ import { DataSource } from 'typeorm';
 import { lineAccountsResponse, lineAccountResponse } from '../dist/modules/line/dto/line.response.js';
 import { acknowledgementsResponse, oaChannelResponse } from '../dist/modules/oa/dto/oa.response.js';
 import { deliveriesResponse } from '../dist/modules/schedule/dto/delivery.response.js';
+import { SessionError } from '../dist/modules/line/model/line.errors.js';
 import { group, input, startApi, until } from './support.mjs';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -30,6 +31,16 @@ describe(
     beforeEach(() => api.reset());
     contract();
 
+    test('a deleted user leaves the account connected by no one (ON DELETE SET NULL)', async () => {
+      await api.connect();
+      await status(); // the console sees the login done: the connector is recorded
+      const db = api.app.get(DataSource);
+      await db.query(`DELETE FROM users WHERE email = 'owner@example.com'`);
+      const [row] = await db.query('SELECT connected_by, connected_at FROM line_accounts');
+      assert.equal(row.connected_by, null);
+      assert.ok(row.connected_at);
+    });
+
     test('OA secrets are stored sealed: neither the secret nor the token is readable in the table', async () => {
       const [row] = await api.app
         .get(DataSource)
@@ -51,6 +62,8 @@ const otherTeam = async () => {
   const account = (await (await dao.post(`/api/w/${team}/line/accounts`, {})).json()).id;
   return { dao, team, account, path: (p = '') => `/api/w/${team}/line/accounts/${account}${p}` };
 };
+const statusOf = (body) => lineAccountResponse.omit({ id: true, name: true }).parse(body);
+const status = async () => statusOf(await (await api.get(api.a('/status'))).json());
 const sign = (body, key) => createHmac('sha256', key).update(body).digest('base64');
 const press = (ticket, userId = 'U1') =>
   JSON.stringify({
@@ -122,6 +135,31 @@ function contract() {
     assert.equal((await editor.get(api.a('/status'))).status, 200);
     assert.equal((await editor.post(api.a('/check'))).status, 200);
     assert.equal((await editor.get(api.a('/sessions'))).status, 200);
+  });
+
+  test('whoever connects an account is recorded with the time; disconnecting forgets them', async () => {
+    assert.deepEqual([(await status()).connectedBy, (await status()).connectedAt], [null, null]);
+    await api.connect();
+    const [mine] = lineAccountsResponse.parse(await (await api.get(api.w('/line/accounts'))).json());
+    assert.equal(mine.connectedBy, 'owner@example.com');
+    assert.ok(mine.connectedAt);
+    assert.equal((await api.post(api.a('/logout'))).status, 204);
+    assert.deepEqual([(await status()).connectedBy, (await status()).connectedAt], [null, null]);
+  });
+
+  test('a cancelled login records no one', async () => {
+    await api.post(api.a('/login'));
+    assert.equal((await api.post(api.a('/login/cancel'))).status, 204);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.deepEqual([(await status()).loggedIn, (await status()).connectedBy], [false, null]);
+  });
+
+  test('a lost session keeps who connected it, so the console says whose phone to scan with', async () => {
+    await api.connect();
+    await api.post(api.a('/check')); // let the check that follows the login finish first
+    api.line.verifyError = new SessionError('revoked');
+    assert.equal((await (await api.post(api.a('/check'))).json()).state, 'expired');
+    assert.equal((await status()).connectedBy, 'owner@example.com');
   });
 
   test('one QR at a time per team: a second account waits until the first is connected or cancelled', async () => {

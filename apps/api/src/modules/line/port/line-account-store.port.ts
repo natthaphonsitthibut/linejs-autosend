@@ -12,6 +12,12 @@ export abstract class LineAccountStore {
   /** The first account of the oldest live team: it inherits the session saved before accounts belonged to teams. */
   abstract oldest(): Promise<LineAccount | null>;
   abstract rename(workspaceId: number, id: number, name: string): Promise<LineAccount | null>;
+  /** Records who connected the account and when, or forgets it (`null`). */
+  abstract setConnector(
+    workspaceId: number,
+    id: number,
+    connector: { userId: number; email: string; at: string } | null,
+  ): Promise<void>;
   /** 'in-use' when a round still sends from it; false when there is no such account. */
   abstract remove(workspaceId: number, id: number): Promise<boolean | 'in-use'>;
 }
