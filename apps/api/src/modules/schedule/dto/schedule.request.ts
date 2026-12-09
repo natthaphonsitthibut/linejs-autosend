@@ -31,29 +31,75 @@ const target = z
     return { groupId: t.groupId, groupName, message };
   });
 
-/** A round from the editor: every field checked in form order, each with its Thai reason. */
+const dateReason = 'กรุณาเลือกวันที่ส่ง';
+/** A real calendar date as YYYY-MM-DD (no 30 February). */
+function isDate(d: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const at = new Date(d + 'T00:00:00Z');
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(d);
+}
+
+const common = {
+  name: z.string({ error: nameReason }).trim().min(1, nameReason).max(limits.name, nameReason),
+  time: z.string({ error: timeReason }).regex(/^([01]\d|2[0-3]):[0-5]\d$/, timeReason),
+  enabled: z.boolean({ error: 'กรุณาระบุสถานะการใช้งาน' }),
+  targets: z
+    .array(target, { error: targetsReason })
+    .min(1, targetsReason)
+    .max(limits.targets, targetsReason)
+    .refine(
+      (targets) => new Set(targets.map((t) => t.groupId)).size === targets.length,
+      'ไม่สามารถเลือกกลุ่มเดียวกันซ้ำในรอบการส่งเดียวกัน',
+    ),
+};
+/** Every week on the chosen weekdays; never a date. */
+const weekly = z.strictObject(
+  {
+    name: common.name,
+    kind: z.literal('weekly'),
+    date: z.null({ error: malformed }).optional(),
+    time: common.time,
+    days: z
+      .array(z.int({ error: daysReason }).min(0, daysReason).max(6, daysReason), { error: daysReason })
+      .min(1, daysReason)
+      .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+    enabled: common.enabled,
+    targets: common.targets,
+  },
+  { error: malformed },
+);
+/** Once, on one date; any weekdays sent are dropped. */
+const once = z.strictObject(
+  {
+    name: common.name,
+    kind: z.literal('once'),
+    date: z.string({ error: dateReason }).refine(isDate, dateReason),
+    time: common.time,
+    days: z.unknown().optional(),
+    enabled: common.enabled,
+    targets: common.targets,
+  },
+  { error: malformed },
+);
+
+/**
+ * A round from the editor: every field checked in form order, each with its Thai reason. A body without `kind` is a
+ * weekly round (consoles from before one-time rounds).
+ */
 export const scheduleRequest = z
-  .strictObject(
-    {
-      name: z.string({ error: nameReason }).trim().min(1, nameReason).max(limits.name, nameReason),
-      time: z.string({ error: timeReason }).regex(/^([01]\d|2[0-3]):[0-5]\d$/, timeReason),
-      days: z
-        .array(z.int({ error: daysReason }).min(0, daysReason).max(6, daysReason), { error: daysReason })
-        .min(1, daysReason)
-        .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
-      enabled: z.boolean({ error: 'กรุณาระบุสถานะการใช้งาน' }),
-      targets: z
-        .array(target, { error: targetsReason })
-        .min(1, targetsReason)
-        .max(limits.targets, targetsReason)
-        .refine(
-          (targets) => new Set(targets.map((t) => t.groupId)).size === targets.length,
-          'ไม่สามารถเลือกกลุ่มเดียวกันซ้ำในรอบการส่งเดียวกัน',
-        ),
-    },
-    { error: malformed },
+  .preprocess(
+    (v) => (v && typeof v === 'object' && !Array.isArray(v) && !('kind' in v) ? { ...v, kind: 'weekly' } : v),
+    z.discriminatedUnion('kind', [weekly, once], { error: malformed }),
   )
-  .transform((s): ScheduleInput => s);
+  .transform((s): ScheduleInput => ({
+    name: s.name,
+    kind: s.kind,
+    date: s.kind === 'once' ? s.date : null,
+    time: s.time,
+    days: s.kind === 'once' ? [] : s.days,
+    enabled: s.enabled,
+    targets: s.targets,
+  }));
 
 export type ScheduleRequest = z.output<typeof scheduleRequest>;
 export const scheduleRequestPipe = new ZodValidationPipe(scheduleRequest, (m) => new InvalidSchedule(m));

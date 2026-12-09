@@ -122,6 +122,13 @@ const clock = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
   hourCycle: 'h23',
 });
+const onceDay = new Intl.DateTimeFormat('th-TH', {
+  timeZone: 'Asia/Bangkok',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: '2-digit',
+});
 const clockSec = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Bangkok',
   hour: '2-digit',
@@ -134,6 +141,8 @@ export const formatWhen = (iso: string) => ({
   day: day.format(new Date(iso)),
   time: clock.format(new Date(iso)),
 });
+/** "ศ. 18 ธ.ค. 69" for a one-time round's date (YYYY-MM-DD, Bangkok). */
+export const formatDate = (date: string) => onceDay.format(new Date(date + 'T12:00:00+07:00'));
 /** "8 ธ.ค. 69" and "14:37:41" for history rows. */
 export const formatStamp = (iso: string) => ({
   date: date.format(new Date(iso)),

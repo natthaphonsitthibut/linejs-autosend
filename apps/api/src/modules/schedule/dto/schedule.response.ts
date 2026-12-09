@@ -10,6 +10,8 @@ export const toScheduleView = (s: Schedule, now: Date): ScheduleView => ({
 export const scheduleResponse = z.strictObject({
   id: z.int(),
   name: z.string(),
+  kind: z.enum(['weekly', 'once']),
+  date: z.iso.date().nullable(),
   time: z.string(),
   days: z.array(z.int()),
   enabled: z.boolean(),

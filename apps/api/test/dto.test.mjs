@@ -115,3 +115,40 @@ test('history limit: 1–500, default 200', () => {
   for (const limit of ['0', '501', 'abc', '2.5'])
     rejects(deliveriesQueryPipe, { limit }, InvalidRequest, 'คำขอไม่ถูกต้อง');
 });
+
+test('a one-time round: a real date, no weekdays; old clients without a kind still get a weekly round', () => {
+  const once = scheduleRequestPipe.transform(input({ kind: 'once', date: '2026-12-18', days: [1, 2] }));
+  assert.deepEqual([once.kind, once.date, once.days], ['once', '2026-12-18', []]);
+  const old = input();
+  delete old.kind;
+  delete old.date;
+  const weekly = scheduleRequestPipe.transform(old);
+  assert.deepEqual([weekly.kind, weekly.date, weekly.days], ['weekly', null, [1, 2, 3, 4, 5]]);
+  assert.equal(scheduleRequestPipe.transform(input({ kind: 'weekly', date: null })).date, null);
+  const date = 'กรุณาเลือกวันที่ส่ง';
+  for (const value of [
+    undefined,
+    null,
+    '',
+    '2026-02-30',
+    '2026-13-01',
+    '18/12/2569',
+    '2026-12-18T09:00',
+    20261218,
+  ])
+    rejects(scheduleRequestPipe, input({ kind: 'once', date: value }), InvalidSchedule, date);
+  rejects(scheduleRequestPipe, input({ kind: 'daily' }), InvalidSchedule, 'ข้อมูลรอบการส่งไม่ถูกต้อง');
+  rejects(
+    scheduleRequestPipe,
+    input({ kind: 'weekly', days: [] }),
+    InvalidSchedule,
+    'กรุณาเลือกวันที่ส่งอย่างน้อย 1 วัน',
+  );
+  // A weekly round never carries a date.
+  rejects(
+    scheduleRequestPipe,
+    input({ kind: 'weekly', date: '2026-12-18' }),
+    InvalidSchedule,
+    'ข้อมูลรอบการส่งไม่ถูกต้อง',
+  );
+});

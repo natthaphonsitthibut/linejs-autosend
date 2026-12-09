@@ -58,6 +58,8 @@ export class TypeOrmScheduleRepository extends ScheduleRepository {
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
+      kind: r.kind,
+      date: r.date,
       time: r.time,
       days: r.days.map(Number),
       enabled: r.enabled,
@@ -68,4 +70,11 @@ export class TypeOrmScheduleRepository extends ScheduleRepository {
     }));
   }
 }
-const fields = (i: ScheduleInput) => ({ name: i.name, time: i.time, days: i.days, enabled: i.enabled });
+const fields = (i: ScheduleInput) => ({
+  name: i.name,
+  kind: i.kind,
+  date: i.date,
+  time: i.time,
+  days: i.days,
+  enabled: i.enabled,
+});

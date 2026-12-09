@@ -33,7 +33,10 @@
       "@spartan-ng/helm/toggle": ["./src/shared/ui/toggle/src/index.ts"],
       "@spartan-ng/helm/separator": ["./src/shared/ui/separator/src/index.ts"],
       "@spartan-ng/helm/card": ["./src/shared/ui/card/src/index.ts"],
-      "@spartan-ng/helm/tooltip": ["./src/shared/ui/tooltip/src/index.ts"]
+      "@spartan-ng/helm/tooltip": ["./src/shared/ui/tooltip/src/index.ts"],
+      "@spartan-ng/helm/date-picker": ["./src/shared/ui/date-picker/src/index.ts"],
+      "@spartan-ng/helm/calendar": ["./src/shared/ui/calendar/src/index.ts"],
+      "@spartan-ng/helm/select": ["./src/shared/ui/select/src/index.ts"]
     }
   },
   "angularCompilerOptions": {

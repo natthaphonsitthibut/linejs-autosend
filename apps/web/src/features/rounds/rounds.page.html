@@ -80,14 +80,19 @@
             <span class="sub" [title]="groupNames(s)">{{ s.targets.length }} กลุ่ม · {{ groupNames(s) }}</span>
           </td>
           <td hlmTd data-label="วันที่ส่ง">
+            @if (s.kind === 'once' && s.date) {
+            <span class="once">ครั้งเดียว · {{ formatDate(s.date) }}</span>
+            } @else {
             <span class="week" role="img" [attr.aria-label]="daysLabel(s.days)">
               @for (w of week; track w.day) {
               <span class="wk" [class.on]="s.days.includes(w.day)">{{ w.short }}</span> }
             </span>
+            }
           </td>
           <td hlmTd class="next" data-label="ส่งครั้งถัดไป">
             @if (s.nextRun) { @let n = formatWhen(s.nextRun); <span>{{ n.day }}</span>
-            <span class="mono">{{ n.time }}</span> } @else { <span class="muted">ระงับการส่ง</span> }
+            <span class="mono">{{ n.time }}</span> } @else {
+            <span class="muted">{{ s.enabled ? 'ส่งแล้ว / เลยกำหนด' : 'ระงับการส่ง' }}</span> }
           </td>
           <td hlmTd data-label="ใช้งาน">
             <hlm-switch

@@ -10,7 +10,9 @@ import {
 import { NgIcon } from '@ng-icons/core';
 import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { provideBrnCalendarI18n } from '@spartan-ng/brain/calendar';
 import { HlmCard } from '@spartan-ng/helm/card';
+import { HlmDatePickerImports } from '@spartan-ng/helm/date-picker';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSwitch } from '@spartan-ng/helm/switch';
@@ -22,6 +24,37 @@ import { TimePicker } from './time-picker';
 import { api, ApiError, type Group, type ScheduleInput, type ScheduleView, type Target, week } from './api';
 
 type Draft = Target & { preview: string | null; confirming: boolean; note: string };
+
+const thaiMonths = Array.from({ length: 12 }, (_, m) =>
+  new Intl.DateTimeFormat('th-TH', { month: 'long' }).format(new Date(2026, m, 1)),
+) as [string, string, string, string, string, string, string, string, string, string, string, string];
+const thaiWeekdays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+const thaiWeekdayNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+/** The calendar in Thai: Thai month names, Buddhist-era years, weeks from Monday (as the day picker). */
+const thaiCalendar = {
+  formatWeekdayName: (i: number) => thaiWeekdays[i] ?? '',
+  labelWeekday: (i: number) => 'วัน' + (thaiWeekdayNames[i] ?? ''),
+  formatHeader: (month: number, year: number) => `${thaiMonths[month] ?? ''} ${year + 543}`,
+  formatYear: (year: number) => String(year + 543),
+  formatMonth: (month: number) => thaiMonths[month] ?? '',
+  labelPrevious: () => 'เดือนก่อนหน้า',
+  labelNext: () => 'เดือนถัดไป',
+  months: () => thaiMonths,
+  firstDayOfWeek: () => 1 as const,
+};
+/** YYYY-MM-DD of a calendar day (the picker's local midnight) and back. */
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fromIsoDay = (s: string) => {
+  const [y = 0, m = 1, d = 1] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+const longDate = new Intl.DateTimeFormat('th-TH', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
 
 /** Create or edit one round: name, time, days, groups and each group's message. */
 @Component({
@@ -37,10 +70,12 @@ type Draft = Target & { preview: string | null; confirming: boolean; note: strin
     HlmTextarea,
     HlmSwitch,
     HlmToggleGroupImports,
+    HlmDatePickerImports,
     HlmAlert,
     HlmCard,
   ],
   viewProviders: [icons],
+  providers: [provideBrnCalendarI18n(thaiCalendar)],
   templateUrl: './editor.html',
 })
 export class Editor implements OnInit {
@@ -60,7 +95,17 @@ export class Editor implements OnInit {
   readonly quickTimes = ['08:00', '09:00', '12:00', '14:00', '17:00'];
   readonly name = signal('');
   readonly time = signal('08:00');
+  /** weekly: on the chosen weekdays · once: on `date` only. */
+  readonly kind = signal<'weekly' | 'once'>('weekly');
+  readonly date = signal<string | null>(null);
   readonly days = signal<number[]>([1, 2, 3, 4, 5]);
+  /** The date as the picker holds it, and the first day it offers (today). */
+  readonly pickedDate = computed(() => {
+    const d = this.date();
+    return d ? fromIsoDay(d) : undefined;
+  });
+  readonly today = new Date(new Date().setHours(0, 0, 0, 0));
+  readonly formatLongDate = (d: Date) => longDate.format(d);
   readonly enabled = signal(true);
   readonly targets = signal<Draft[]>([]);
   readonly busy = signal(false);
@@ -72,11 +117,16 @@ export class Editor implements OnInit {
     if (!s) return;
     this.name.set(s.name);
     this.time.set(s.time);
-    this.days.set([...s.days]);
+    this.kind.set(s.kind);
+    this.date.set(s.date);
+    if (s.kind === 'weekly') this.days.set([...s.days]);
     this.enabled.set(s.enabled);
     this.targets.set(s.targets.map((t) => ({ ...t, preview: null, confirming: false, note: '' })));
   }
 
+  setDate(d: Date | null) {
+    this.date.set(d ? isoDay(d) : null);
+  }
   setDays(days: number[]) {
     this.days.set(days);
   }
@@ -154,10 +204,13 @@ export class Editor implements OnInit {
 
   async save() {
     if (this.busy()) return;
+    const once = this.kind() === 'once';
     const input: ScheduleInput = {
       name: this.name().trim(),
+      kind: this.kind(),
+      date: once ? this.date() : null,
       time: this.time(),
-      days: this.days(),
+      days: once ? [] : this.days(),
       enabled: this.enabled(),
       targets: this.targets().map(({ groupId, groupName, message }) => ({ groupId, groupName, message })),
     };
