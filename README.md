@@ -5,7 +5,7 @@ Schedule LINE group messages from your own LINE account. Set up rounds with a ti
 pnpm monorepo:
 
 - `apps/api`: NestJS (ESM). It holds the scheduler, the delivery journal (PostgreSQL via TypeORM) and the LINEJS gateway.
-  - `src/modules/<domain>/` — `line` (account, login, session), `schedule` (rounds, sending, history), `events` (live feed). Each module has four layers, controller → service → gateway / repository, which talk through `port/` (abstract classes); `dto/` (zod request and response schemas) and `model/` (domain types, entities, typed errors) are shared contracts. One use case per service file.
+  - `src/modules/<domain>/` — `auth` (e-mail login), `workspace` (teams, members, invitations), `line` (account, login, session), `schedule` (rounds, sending, history), `oa` (case acknowledgements), `events` (live feed). Each module has four layers, controller → service → gateway / repository, which talk through `port/` (abstract classes); `dto/` (zod request and response schemas) and `model/` (domain types, entities, typed errors) are shared contracts. One use case per service file.
   - `src/shared/` — config (environment checked by zod at startup), database (TypeORM options, migrations), HTTP (local-only guard, zod pipe, one error filter), change feed.
   - Imports across folders use `#modules/…` and `#shared/…` (package.json `imports`), never `../`; `pnpm lint` also runs `scripts/check-layers.mjs`.
 - `apps/web`: Angular console (signals, zoneless) styled with Tailwind CSS v4 and spartan-ng.
@@ -27,6 +27,7 @@ Migrations run on start. To run them by hand: `pnpm migration:run` or `pnpm migr
 
 Then, in the console:
 
+0. **Create an account and a team.** Rounds, history and acknowledgements belong to a team; you can invite others to it (see Teams below).
 1. **Connect LINE** ("เชื่อมต่อบัญชี LINE"). Scan the QR with the LINE app on your phone, then type the PIN the page shows. The QR and PIN expire after 3 minutes; the page counts down. The session is saved to `apps/api/runtime/line-session.json` with `0600` permissions and is never committed.
 2. **Add a round.** Give it a name, a time (Bangkok), the days it runs (every week on chosen weekdays, or once on a date picked in the calendar), and its groups. Each group gets its own message.
 3. **Test it.** Use "ส่งทดสอบ" on a group in the editor, or "ส่งทันที" on a round. Each asks for confirmation first.
@@ -66,6 +67,7 @@ A newly added group starts with a case-notice template, which you can edit.
 - **Pacing.** Calls to LINE run one at a time, with a 1.2 s gap between groups.
 - **Case acknowledgements (LINE OA).** With `LINE_OA_CHANNEL_SECRET` set, `POST /api/oa/webhook` takes LINE's webhook (the only route open to other machines; it must carry LINE's signature). A group message `แจ้งเคส <number>` gets a Flex card with a "รับทราบ" button; each press is recorded once per person per case and confirmed in the group. The console lists them under การรับทราบ. Replies use `LINE_OA_ACCESS_TOKEN` (reply messages do not use the push quota).
 - **Login.** The console asks for an e-mail and password (the first visit creates the account). Passwords are stored as scrypt hashes; the session cookie is HttpOnly and SameSite=Lax, lasts 30 days, and only its SHA-256 is kept in the database. Every API route needs a session except signing up, logging in and the OA webhook.
+- **Teams.** Everything a round touches lives in a team, under `/api/w/<team>/…`. Roles: owner (members, invitations, name, transfer, delete), editor (rounds and sends), viewer (reads only). Someone outside the team, or a deleted team, gets 404; a weaker role gets 403. The owner invites by e-mail and role and passes on the link (valid 7 days, only its hash is stored); the invited person must log in with that e-mail. Limits (environment): own at most `WORKSPACE_MAX_OWNED` (2) teams, belong to at most `WORKSPACE_MAX_JOINED` (5), at most `WORKSPACE_MAX_MEMBERS` (5) people per team, pending invitations included. Deleting a team stops its rounds at once and hides it; the owner can restore it for 30 days, after which a daily job removes it with all its data. Data saved before teams existed moved into a first team for the first user.
 - **Local-only API.** The server listens on `127.0.0.1` only. The API also refuses requests whose Host or Origin is not this machine, so other websites cannot use your LINE account through it.
 
 ## Checks
@@ -83,7 +85,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above on every push and pull req
 
 ## Live updates
 
-The console listens to `GET /api/events` (server-sent events). The server announces only _what_ changed (`deliveries`, `schedules`, `account`), and the page then reloads that part. If the stream drops, the browser reconnects by itself and the page polls every 60 s until it does. The LINE session is checked every 10 minutes and right before each round, so a dropped session shows a warning before a round is due. Every connection, drop and disconnection is kept in `session_events` and listed under History ("ประวัติการเชื่อมต่อบัญชี LINE") with the reason (logged out from the LINE app, LINE refusing the token, or unclear) and how long the connection lasted. A check that could not reach LINE is shown as temporary and is never counted as a drop. The account's profile picture comes from LINE's CDN; only its path is read from the cached profile.
+The console listens to `GET /api/w/<team>/events` (server-sent events). The server announces only _what_ changed in that team (`deliveries`, `schedules`, `acknowledgements`, `workspace`, and `account`), and the page then reloads that part. If the stream drops, the browser reconnects by itself and the page polls every 60 s until it does. The LINE session is checked every 10 minutes and right before each round, so a dropped session shows a warning before a round is due. Every connection, drop and disconnection is kept in `session_events` and listed under History ("ประวัติการเชื่อมต่อบัญชี LINE") with the reason (logged out from the LINE app, LINE refusing the token, or unclear) and how long the connection lasted. A check that could not reach LINE is shown as temporary and is never counted as a drop. The account's profile picture comes from LINE's CDN; only its path is read from the cached profile.
 
 ## Notes
 

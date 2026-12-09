@@ -5,7 +5,7 @@ import { input, setup } from './support.mjs';
 
 async function world(over) {
   const w = setup();
-  const s = await w.schedules.create(input(over));
+  const s = await w.schedules.create(1, input(over));
   w.schedules.touch(s.id, '2026-12-01T00:00:00Z');
   return { ...w, scheduler: new RunDueSchedulesService(w.schedules, w.journal, w.dispatch), s };
 }
@@ -33,7 +33,7 @@ test('overlapping polls in the same minute still send once', async () => {
 
 test('two rounds a day are independent and each fires once', async () => {
   const w = await world();
-  const pm = await w.schedules.create(input({ name: 'รอบบ่าย', time: '14:00' }));
+  const pm = await w.schedules.create(1, input({ name: 'รอบบ่าย', time: '14:00' }));
   w.schedules.touch(pm.id, '2026-12-01T00:00:00Z');
   await tick(w.scheduler, '2026-12-08T01:00:00Z');
   await tick(w.scheduler, '2026-12-08T07:00:00Z');
@@ -91,7 +91,7 @@ test('a one-time round fires on its date only, within the same grace window, and
   await tick(scheduler, '2026-12-18T02:14:30Z');
   await tick(scheduler, '2026-12-25T02:00:00Z');
   assert.equal(line.sent.length, 3);
-  assert.equal((await schedules.get(s.id)).date, '2026-12-18');
+  assert.equal((await schedules.get(1, s.id)).date, '2026-12-18');
 });
 
 test('a one-time round past its grace window does not go out', async () => {

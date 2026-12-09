@@ -62,7 +62,7 @@ function contract() {
       body,
     });
   const acks = async () =>
-    acknowledgementsResponse.parse(await (await api.get('/api/oa/acknowledgements')).json());
+    acknowledgementsResponse.parse(await (await api.get(api.w('/oa/acknowledgements'))).json());
 
   test('a case notice in a group gets a Flex card with an acknowledge button', async () => {
     const res = await deliver(hook([text('แจ้งเคส 6901-0042')]));
@@ -181,7 +181,10 @@ function contract() {
       body,
     });
     assert.equal(res.status, 200);
-    assert.equal((await api.get('/api/oa/acknowledgements', { origin: 'https://evil.example' })).status, 403);
+    assert.equal(
+      (await api.get(api.w('/oa/acknowledgements'), { origin: 'https://evil.example' })).status,
+      403,
+    );
   });
 }
 

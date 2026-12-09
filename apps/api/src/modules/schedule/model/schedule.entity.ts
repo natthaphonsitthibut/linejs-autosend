@@ -15,6 +15,10 @@ export class ScheduleEntity {
   @PrimaryGeneratedColumn('identity', { name: 'id', generatedIdentity: 'ALWAYS' })
   id!: number;
 
+  /** NULL only for rounds saved before teams existed and not adopted yet (migration 1797500000000). */
+  @Column({ name: 'workspace_id', type: 'bigint', nullable: true })
+  workspaceId!: string | null;
+
   @Column({ name: 'name', type: 'text' })
   name!: string;
 

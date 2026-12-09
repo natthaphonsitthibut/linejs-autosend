@@ -10,8 +10,8 @@ export class DeleteScheduleService {
     private readonly schedules: ScheduleRepository,
     private readonly events: ChangeFeed,
   ) {}
-  async execute(id: number) {
-    if (!(await this.schedules.remove(id))) throw new ScheduleNotFound();
-    this.events.emit('schedules');
+  async execute(workspaceId: number, id: number) {
+    if (!(await this.schedules.remove(workspaceId, id))) throw new ScheduleNotFound();
+    this.events.emit('schedules', workspaceId);
   }
 }

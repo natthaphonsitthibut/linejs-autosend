@@ -8,6 +8,9 @@ import { AppModule, httpProviders } from '../dist/app.module.js';
 import { AuthModule } from '../dist/modules/auth/auth.module.js';
 import { SessionStore } from '../dist/modules/auth/port/session-store.port.js';
 import { UserStore } from '../dist/modules/auth/port/user-store.port.js';
+import { WorkspaceStore } from '../dist/modules/workspace/port/workspace-store.port.js';
+import { InMemoryWorkspaceStore } from '../dist/modules/workspace/repository/in-memory-workspace-store.repository.js';
+import { WorkspaceModule } from '../dist/modules/workspace/workspace.module.js';
 import { InMemorySessionStore } from '../dist/modules/auth/repository/in-memory-session-store.repository.js';
 import { InMemoryUserStore } from '../dist/modules/auth/repository/in-memory-user-store.repository.js';
 import { EventsModule } from '../dist/modules/events/events.module.js';
@@ -117,7 +120,10 @@ const config = (databaseUrl, oaSecret = null) =>
  * `databaseUrl` given: the whole AppModule on that PostgreSQL. Omitted: the feature modules with in-memory
  * repositories, so the HTTP contract is checked on every run without a database.
  */
-export async function startApi(databaseUrl, { oaSecret = null, anonymous = false } = {}) {
+export async function startApi(
+  databaseUrl,
+  { oaSecret = null, anonymous = false, workspace = !anonymous } = {},
+) {
   const line = new FakeLineGateway({ stepMs: 5, sendDelayMs: 0 });
   const oa = new FakeOaGateway();
   // Real time, moved forward by hand when a test needs a session to expire.
@@ -134,7 +140,15 @@ export async function startApi(databaseUrl, { oaSecret = null, anonymous = false
   let builder = databaseUrl
     ? Test.createTestingModule({ imports: [AppModule] })
     : Test.createTestingModule({
-        imports: [ConfigModule, AuthModule, EventsModule, LineModule, ScheduleModule, OaModule],
+        imports: [
+          ConfigModule,
+          AuthModule,
+          WorkspaceModule,
+          EventsModule,
+          LineModule,
+          ScheduleModule,
+          OaModule,
+        ],
         providers: httpProviders,
       })
         .overrideProvider(ScheduleRepository)
@@ -148,7 +162,9 @@ export async function startApi(databaseUrl, { oaSecret = null, anonymous = false
         .overrideProvider(UserStore)
         .useValue(users)
         .overrideProvider(SessionStore)
-        .useValue(new InMemorySessionStore(users));
+        .useValue(new InMemorySessionStore(users))
+        .overrideProvider(WorkspaceStore)
+        .useValue(new InMemoryWorkspaceStore(users));
   builder = builder
     .overrideProvider(AppConfig)
     .useValue(config(databaseUrl, oaSecret))
@@ -162,29 +178,50 @@ export async function startApi(databaseUrl, { oaSecret = null, anonymous = false
   app.get(DispatchService).pauseMs = 0;
   await app.listen(0, '127.0.0.1');
   const base = `http://127.0.0.1:${app.getHttpServer().address().port}`;
-  // Signed in as the owner unless `anonymous`: every request below carries the session cookie.
+  /** Signs a user up (or in, when the e-mail already has an account) and returns their session cookie. */
+  const sessionOf = async (email, password = 'owner-password') => {
+    const post = (path) =>
+      fetch(base + path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+    let res = await post('/api/auth/signup');
+    if (res.status === 409) res = await post('/api/auth/login');
+    return (res.headers.get('set-cookie') ?? '').split(';')[0];
+  };
+  /** Requests with one user's cookie. */
+  const clientOf = (cookieOf) => {
+    const send =
+      (method) =>
+      (path, body, headers = {}) => {
+        const cookie = cookieOf();
+        return fetch(base + path, {
+          method,
+          headers: {
+            ...(cookie ? { cookie } : {}),
+            ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+            ...headers,
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+      };
+    return {
+      get: (path, headers) => send('GET')(path, undefined, headers),
+      post: send('POST'),
+      put: send('PUT'),
+      del: send('DELETE'),
+    };
+  };
+  // Signed in as the owner of one team unless `anonymous`: every request below carries the session cookie.
   let cookie = '';
+  let ws = null;
+  const owner = clientOf(() => cookie);
   const signIn = async () => {
-    const res = await fetch(base + '/api/auth/signup', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'owner@example.com', password: 'owner-password' }),
-    });
-    cookie = (res.headers.get('set-cookie') ?? '').split(';')[0];
+    cookie = await sessionOf('owner@example.com');
+    if (workspace) ws = (await (await owner.post('/api/workspaces', { name: 'ทีมทดสอบ' })).json()).id;
   };
   if (!anonymous) await signIn();
-  const send =
-    (method) =>
-    (path, body, headers = {}) =>
-      fetch(base + path, {
-        method,
-        headers: {
-          ...(cookie ? { cookie } : {}),
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-          ...headers,
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
   const api = {
     line,
     oa,
@@ -194,10 +231,18 @@ export async function startApi(databaseUrl, { oaSecret = null, anonymous = false
     },
     app,
     base,
-    get: (path, headers) => send('GET')(path, undefined, headers),
-    post: send('POST'),
-    put: send('PUT'),
-    del: send('DELETE'),
+    ...owner,
+    /** The owner's team. */
+    get ws() {
+      return ws;
+    },
+    /** A path inside a team's API (the owner's team unless another id is given). */
+    w: (path = '', id = ws) => `/api/w/${id}${path}`,
+    /** Another person, signed up (or logged in) with their own cookie. */
+    async user(email) {
+      const theirs = await sessionOf(email);
+      return { email, cookie: theirs, ...clientOf(() => theirs) };
+    },
     /** Empties the database and disconnects the fake account (PostgreSQL mode, between tests). */
     async reset() {
       // Log out first (that may record "disconnected"), then empty every table.
@@ -208,7 +253,7 @@ export async function startApi(databaseUrl, { oaSecret = null, anonymous = false
       await app
         .get(DataSource)
         .query(
-          'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements, user_sessions, users RESTART IDENTITY',
+          'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements, workspace_invitations, workspace_members, workspaces, user_sessions, users RESTART IDENTITY',
         );
       clock.offset = 0;
       if (!anonymous) await signIn();
@@ -224,7 +269,7 @@ export async function startApi(databaseUrl, { oaSecret = null, anonymous = false
     /** Opens the event stream, runs `work`, and returns the first event of `type`. */
     async events(work, type) {
       const controller = new AbortController();
-      const res = await fetch(base + '/api/events', { signal: controller.signal, headers: { cookie } });
+      const res = await fetch(base + api.w('/events'), { signal: controller.signal, headers: { cookie } });
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       await work();
       let text = '';

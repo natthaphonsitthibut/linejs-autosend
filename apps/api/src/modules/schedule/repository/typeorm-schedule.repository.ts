@@ -8,34 +8,59 @@ export class TypeOrmScheduleRepository extends ScheduleRepository {
     super();
   }
 
-  async list() {
+  async list(workspaceId: number) {
     return this.load(
       this.db.manager,
-      await this.db.manager.find(ScheduleEntity, { order: { time: 'ASC', id: 'ASC' } }),
+      await this.db.manager.find(ScheduleEntity, {
+        where: { workspaceId: String(workspaceId) },
+        order: { time: 'ASC', id: 'ASC' },
+      }),
     );
   }
-  async get(id: number) {
-    const row = await this.db.manager.findOneBy(ScheduleEntity, { id });
+  /** Rounds of teams not in the bin (the join keeps a deleted team's rounds from going out). */
+  async live() {
+    const rows = await this.db.manager
+      .createQueryBuilder(ScheduleEntity, 's')
+      .innerJoin('workspaces', 'w', 'w.id = s.workspace_id AND w.deleted_at IS NULL')
+      .orderBy('s.time', 'ASC')
+      .addOrderBy('s.id', 'ASC')
+      .getMany();
+    return this.load(this.db.manager, rows);
+  }
+  async get(workspaceId: number, id: number) {
+    const row = await this.db.manager.findOneBy(ScheduleEntity, { id, workspaceId: String(workspaceId) });
     return row ? this.loadOne(this.db.manager, row) : null;
   }
-  create(input: ScheduleInput) {
+  create(workspaceId: number, input: ScheduleInput) {
     return this.db.transaction(async (m) => {
-      const row = await m.save(m.create(ScheduleEntity, { ...fields(input), updatedAt: new Date() }));
+      const row = await m.save(
+        m.create(ScheduleEntity, {
+          ...fields(input),
+          workspaceId: String(workspaceId),
+          updatedAt: new Date(),
+        }),
+      );
       await this.saveTargets(m, row.id, input);
       return this.loadOne(m, row);
     });
   }
-  update(id: number, input: ScheduleInput) {
+  update(workspaceId: number, id: number, input: ScheduleInput) {
     return this.db.transaction(async (m) => {
-      const result = await m.update(ScheduleEntity, { id }, { ...fields(input), updatedAt: new Date() });
+      const result = await m.update(
+        ScheduleEntity,
+        { id, workspaceId: String(workspaceId) },
+        { ...fields(input), updatedAt: new Date() },
+      );
       if (result.affected !== 1) return null;
       await m.delete(ScheduleTargetEntity, { scheduleId: id });
       await this.saveTargets(m, id, input);
       return this.loadOne(m, await m.findOneByOrFail(ScheduleEntity, { id }));
     });
   }
-  async remove(id: number) {
-    return (await this.db.manager.delete(ScheduleEntity, { id })).affected === 1;
+  async remove(workspaceId: number, id: number) {
+    return (
+      (await this.db.manager.delete(ScheduleEntity, { id, workspaceId: String(workspaceId) })).affected === 1
+    );
   }
 
   private async saveTargets(m: EntityManager, scheduleId: number, input: ScheduleInput) {
@@ -57,6 +82,7 @@ export class TypeOrmScheduleRepository extends ScheduleRepository {
     });
     return rows.map((r) => ({
       id: r.id,
+      workspaceId: Number(r.workspaceId),
       name: r.name,
       kind: r.kind,
       date: r.date,

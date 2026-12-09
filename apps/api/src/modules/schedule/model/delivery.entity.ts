@@ -8,6 +8,9 @@ export class DeliveryEntity {
   @PrimaryGeneratedColumn('identity', { name: 'id', type: 'bigint', generatedIdentity: 'ALWAYS' })
   id!: string;
 
+  @Column({ name: 'workspace_id', type: 'bigint', nullable: true })
+  workspaceId!: string | null;
+
   @Column({ name: 'run_key', type: 'text' })
   runKey!: string;
 

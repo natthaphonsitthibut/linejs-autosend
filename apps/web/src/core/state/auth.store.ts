@@ -35,8 +35,8 @@ export class AuthStore {
     this.user.set(await auth.signup(email, password));
   }
   /** Ends the session and reloads, so nothing of this account stays in memory. */
-  async logout() {
+  async logout(then = '/login') {
     await auth.logout().catch(() => undefined);
-    window.location.assign('/login');
+    window.location.assign(then);
   }
 }

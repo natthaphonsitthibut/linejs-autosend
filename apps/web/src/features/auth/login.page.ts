@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCard } from '@spartan-ng/helm/card';
@@ -18,6 +18,11 @@ import { AuthStore } from '../../core/state/auth.store';
 export class LoginPage {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  /** Where to go after logging in: back to the page that asked (only a path on this site). */
+  private readonly next = (() => {
+    const next = inject(ActivatedRoute).snapshot.queryParamMap.get('next') ?? '';
+    return /^\/(?!\/)/.test(next) ? next : '/rounds';
+  })();
   readonly mode = signal<'login' | 'signup'>('login');
   readonly email = signal('');
   readonly password = signal('');
@@ -35,7 +40,7 @@ export class LoginPage {
     try {
       if (this.mode() === 'login') await this.auth.login(this.email(), this.password());
       else await this.auth.signup(this.email(), this.password());
-      await this.router.navigateByUrl('/rounds');
+      await this.router.navigateByUrl(this.next);
     } catch (e) {
       this.error.set(e instanceof ApiError ? e.message : 'ดำเนินการไม่สำเร็จ');
     } finally {

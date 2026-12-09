@@ -21,18 +21,36 @@ export class TypeOrmAcknowledgementLog extends AcknowledgementLog {
     return this.db.getRepository(AcknowledgementEntity);
   }
   async acknowledge(ack: NewAcknowledgement) {
+    const team =
+      ack.workspaceId === null
+        ? () => '(SELECT min(id) FROM workspaces WHERE deleted_at IS NULL)'
+        : String(ack.workspaceId);
     const inserted = await this.rows
       .createQueryBuilder()
       .insert()
-      .values({ ...ack, at: new Date(ack.at) })
+      .values({ ...ack, workspaceId: team, at: new Date(ack.at) })
       .orIgnore()
       .returning('*')
       .execute();
     const created = (inserted.raw as unknown[]).length > 0;
-    const row = await this.rows.findOneByOrFail({ ticket: ack.ticket, lineUserId: ack.lineUserId });
+    const row = await this.rows
+      .createQueryBuilder('a')
+      .where('a.ticket = :ticket AND a.line_user_id = :user', { ticket: ack.ticket, user: ack.lineUserId })
+      .andWhere(
+        ack.workspaceId === null
+          ? 'a.workspace_id IS NOT DISTINCT FROM (SELECT min(id) FROM workspaces WHERE deleted_at IS NULL)'
+          : 'a.workspace_id = :team',
+        { team: ack.workspaceId },
+      )
+      .getOneOrFail();
     return { ack: toModel(row), created };
   }
-  async recent(limit: number) {
-    return (await this.rows.find({ order: { id: 'DESC' }, take: limit })).map(toModel);
+  async recent(workspaceId: number, limit: number) {
+    const rows = await this.rows.find({
+      where: { workspaceId: String(workspaceId) },
+      order: { id: 'DESC' },
+      take: limit,
+    });
+    return rows.map(toModel);
   }
 }

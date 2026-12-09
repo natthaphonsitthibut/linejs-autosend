@@ -4,6 +4,7 @@ import {
   type AccountStatus,
   api,
   ApiError,
+  eventsUrl,
   type Delivery,
   formatStamp,
   type Group,
@@ -14,6 +15,7 @@ import {
   type Settings,
 } from '../../api';
 import { Toasts } from '../../toast';
+import { TeamStore } from './team.store';
 
 export type Confirm = { kind: 'send' | 'remove' | 'resend' | 'check' | 'logout'; id: number } | null;
 
@@ -32,6 +34,7 @@ const sessionToast: Record<SessionState['state'], [string, 'ok' | 'info' | 'erro
 @Injectable({ providedIn: 'root' })
 export class ConsoleStore implements OnDestroy {
   private readonly toasts = inject(Toasts);
+  private readonly teams = inject(TeamStore);
 
   readonly settings = signal<Settings | null>(null);
   readonly account = signal<AccountStatus | null>(null);
@@ -132,7 +135,7 @@ export class ConsoleStore implements OnDestroy {
   /** Server-sent change feed: reload only what changed, batched within 150 ms. */
   private listen() {
     if (this.feed) return;
-    const feed = new EventSource('/api/events');
+    const feed = new EventSource(eventsUrl());
     this.feed = feed;
     feed.onopen = () => {
       this.live.set(true);
@@ -140,7 +143,7 @@ export class ConsoleStore implements OnDestroy {
     feed.onerror = () => {
       this.live.set(false);
     };
-    for (const type of ['deliveries', 'schedules', 'account', 'acknowledgements']) {
+    for (const type of ['deliveries', 'schedules', 'account', 'acknowledgements', 'workspace']) {
       feed.addEventListener(type, () => {
         this.pending.add(type);
         clearTimeout(this.flush);
@@ -154,13 +157,15 @@ export class ConsoleStore implements OnDestroy {
     const wasExpired = this.expired();
     await Promise.all(
       kinds.map((k) =>
-        k === 'deliveries'
-          ? this.loadHistory()
-          : k === 'schedules'
-            ? this.loadSchedules()
-            : k === 'acknowledgements'
-              ? this.loadAcknowledgements()
-              : this.loadAccount(),
+        k === 'workspace'
+          ? this.teams.refresh()
+          : k === 'deliveries'
+            ? this.loadHistory()
+            : k === 'schedules'
+              ? this.loadSchedules()
+              : k === 'acknowledgements'
+                ? this.loadAcknowledgements()
+                : this.loadAccount(),
       ),
     );
     if (!wasExpired && this.expired()) this.toasts.show('การเชื่อมต่อบัญชี LINE หลุด โปรดเชื่อมต่อใหม่', 'error');

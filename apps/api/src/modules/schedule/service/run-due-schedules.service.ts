@@ -19,7 +19,7 @@ export class RunDueSchedulesService implements OnApplicationBootstrap, OnApplica
   /** Starts every round occurrence that is due and has not started yet. Returns the sending it started. */
   async execute(now: Date): Promise<Promise<void>[]> {
     const started: Promise<void>[] = [];
-    for (const s of await this.schedules.list()) {
+    for (const s of await this.schedules.live()) {
       const due = dueOccurrence(s, now);
       if (!due || (await this.journal.started(due.runKey))) continue;
       const run = await this.dispatch.deliver(

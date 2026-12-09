@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { LineModule } from '#modules/line/line.module.js';
 import { ChangeFeedModule } from '#shared/events/change-feed.module.js';
 import { DeliveryController } from './controller/delivery.controller.js';
+import { MessageController } from './controller/message.controller.js';
 import { ScheduleController } from './controller/schedule.controller.js';
 import { LineModuleGateway } from './gateway/line-module.gateway.js';
 import { DeliveryJournal } from './port/delivery-journal.port.js';
@@ -27,7 +28,7 @@ import { UpdateScheduleService } from './service/update-schedule.service.js';
 /** Rounds (when, which groups, which message) and their deliveries: claiming, sending, history. */
 @Module({
   imports: [LineModule, ChangeFeedModule],
-  controllers: [ScheduleController, DeliveryController],
+  controllers: [ScheduleController, DeliveryController, MessageController],
   providers: [
     {
       provide: ScheduleRepository,

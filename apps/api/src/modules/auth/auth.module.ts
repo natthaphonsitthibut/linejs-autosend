@@ -32,5 +32,6 @@ import { SignUpService } from './service/sign-up.service.js';
     LogInService,
     LogOutService,
   ],
+  exports: [AuthenticateSessionService],
 })
 export class AuthModule {}

@@ -11,11 +11,11 @@ export class UpdateScheduleService {
     private readonly schedules: ScheduleRepository,
     private readonly events: ChangeFeed,
   ) {}
-  async execute(id: number, input: ScheduleInput) {
+  async execute(workspaceId: number, id: number, input: ScheduleInput) {
     if (onceInThePast(input, new Date())) throw new ScheduleInThePast();
-    const saved = await this.schedules.update(id, input);
+    const saved = await this.schedules.update(workspaceId, id, input);
     if (!saved) throw new ScheduleNotFound();
-    this.events.emit('schedules');
+    this.events.emit('schedules', workspaceId);
     return toScheduleView(saved, new Date());
   }
 }

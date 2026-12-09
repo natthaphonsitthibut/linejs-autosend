@@ -3,30 +3,36 @@ import { ScheduleRepository } from '#modules/schedule/port/schedule-repository.p
 
 const copy = <T>(value: T): T => structuredClone(value);
 
-/** Same behaviour as the Postgres repositories, for service tests. */
+/** Same behaviour as the Postgres repositories, for service tests (it knows no bin: every team is live). */
 export class InMemoryScheduleRepository extends ScheduleRepository {
   private rows: Schedule[] = [];
   private next = 1;
-  async list() {
-    return copy([...this.rows].sort((a, b) => a.time.localeCompare(b.time) || a.id - b.id));
+  private sorted(rows: Schedule[]) {
+    return copy([...rows].sort((a, b) => a.time.localeCompare(b.time) || a.id - b.id));
   }
-  async get(id: number) {
-    return copy(this.rows.find((r) => r.id === id) ?? null);
+  async list(workspaceId: number) {
+    return this.sorted(this.rows.filter((r) => r.workspaceId === workspaceId));
   }
-  async create(input: ScheduleInput) {
-    const row = { ...copy(input), id: this.next++, updatedAt: new Date().toISOString() };
+  async live() {
+    return this.sorted(this.rows);
+  }
+  async get(workspaceId: number, id: number) {
+    return copy(this.rows.find((r) => r.id === id && r.workspaceId === workspaceId) ?? null);
+  }
+  async create(workspaceId: number, input: ScheduleInput) {
+    const row = { ...copy(input), id: this.next++, workspaceId, updatedAt: new Date().toISOString() };
     this.rows.push(row);
     return copy(row);
   }
-  async update(id: number, input: ScheduleInput) {
-    const i = this.rows.findIndex((r) => r.id === id);
+  async update(workspaceId: number, id: number, input: ScheduleInput) {
+    const i = this.rows.findIndex((r) => r.id === id && r.workspaceId === workspaceId);
     if (i < 0) return null;
-    this.rows[i] = { ...copy(input), id, updatedAt: new Date().toISOString() };
+    this.rows[i] = { ...copy(input), id, workspaceId, updatedAt: new Date().toISOString() };
     return copy(this.rows[i]);
   }
-  async remove(id: number) {
+  async remove(workspaceId: number, id: number) {
     const before = this.rows.length;
-    this.rows = this.rows.filter((r) => r.id !== id);
+    this.rows = this.rows.filter((r) => !(r.id === id && r.workspaceId === workspaceId));
     return this.rows.length < before;
   }
   /** Test helper: pretend the round was saved at `iso`. */

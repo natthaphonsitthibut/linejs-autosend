@@ -46,7 +46,8 @@ export class OutcomeUnknown extends Error {
   }
 }
 
+/** One group's delivery about to be claimed, in its team. */
 export type Claim = Pick<
   Delivery,
   'runKey' | 'scheduleId' | 'scheduleName' | 'trigger' | 'groupId' | 'groupName' | 'body'
->;
+> & { workspaceId: number };

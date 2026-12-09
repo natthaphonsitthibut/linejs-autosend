@@ -13,9 +13,19 @@ const env = z.object({
   LINE_OA_CHANNEL_SECRET: z.string().min(1).optional(),
   LINE_OA_ACCESS_TOKEN: z.string().min(1).optional(),
   LINE_FAKE_STEP_MS: z.coerce.number().int().positive().default(1500),
+  WORKSPACE_MAX_OWNED: z.coerce.number().int().min(1).default(2),
+  WORKSPACE_MAX_JOINED: z.coerce.number().int().min(1).default(5),
+  WORKSPACE_MAX_MEMBERS: z.coerce.number().int().min(1).default(5),
   HOME: z.string().optional(),
   PATH: z.string().optional(),
 });
+
+/** Teams a person may own and belong to, and people a team may hold. */
+export interface TeamLimits {
+  owned: number;
+  joined: number;
+  members: number;
+}
 
 /** Everything the app reads from the environment, read once at startup. Nothing else reads process.env. */
 export class AppConfig {
@@ -36,6 +46,7 @@ export class AppConfig {
     readonly oaAccessToken: string | null = null,
     /** COOKIE_SECURE=1: the session cookie is sent over HTTPS only (set it when served behind HTTPS). */
     readonly cookieSecure = false,
+    readonly workspaceLimits: TeamLimits = { owned: 2, joined: 5, members: 5 },
   ) {}
 
   static fromEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -57,6 +68,7 @@ export class AppConfig {
       e.LINE_OA_CHANNEL_SECRET ?? null,
       e.LINE_OA_ACCESS_TOKEN ?? null,
       e.COOKIE_SECURE === '1',
+      { owned: e.WORKSPACE_MAX_OWNED, joined: e.WORKSPACE_MAX_JOINED, members: e.WORKSPACE_MAX_MEMBERS },
     );
   }
 }

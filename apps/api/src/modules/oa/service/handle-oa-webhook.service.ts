@@ -61,6 +61,7 @@ export class HandleOaWebhookService {
     const { groupId, userId } = press.data.source;
     const name = await this.oa.memberName(groupId, userId).catch(() => null);
     const { ack, created } = await this.acknowledgements.acknowledge({
+      workspaceId: null,
       ticket,
       groupId,
       lineUserId: userId,

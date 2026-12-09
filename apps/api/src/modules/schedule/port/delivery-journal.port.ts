@@ -14,13 +14,15 @@ export abstract class DeliveryJournal {
     note: string | null,
   ): Promise<void>;
   abstract started(runKey: string): Promise<boolean>;
-  abstract get(id: number): Promise<Delivery | null>;
-  abstract recent(limit: number): Promise<Delivery[]>;
+  /** A delivery of the team; null for another team's. */
+  abstract get(workspaceId: number, id: number): Promise<Delivery | null>;
+  /** The team's deliveries, newest first. */
+  abstract recent(workspaceId: number, limit: number): Promise<Delivery[]>;
   /**
    * Settles an `unknown` delivery the owner checked in the group: arrived → `sent`, not → `failed`. Null when the
    * row does not exist or is not `unknown` (two racing owners: exactly one wins).
    */
-  abstract check(id: number, arrived: boolean, note: string): Promise<Delivery | null>;
+  abstract check(workspaceId: number, id: number, arrived: boolean, note: string): Promise<Delivery | null>;
   /** After a restart nothing is in flight: whatever was `sending` becomes `unknown`. */
   abstract settleInterrupted(): Promise<number>;
 }
