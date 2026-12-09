@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SessionError } from '../dist/modules/line/model/line.errors.js';
+import { SendUnconfirmed, SessionError } from '../dist/modules/line/model/line.errors.js';
 import { BeforeSendError, group, input, run, setup } from './support.mjs';
 
 const at = { runKey: 's1@2026-12-08T08:00', date: '2026-12-08', time: '08:00', trigger: 'schedule' };
@@ -53,6 +53,27 @@ test('a send that may have reached LINE is unknown and never resent automaticall
   line.sendError = () => null;
   await run(dispatch, dispatch.claims(s, s.targets, at));
   assert.equal(line.sent.filter((x) => x.groupId === group(2)).length, 1);
+});
+
+test('an unconfirmed send keeps why in its note, so the owner can tell a bad receipt from a failed command', async () => {
+  const { line, schedules, journal, dispatch } = setup();
+  const s = await schedules.create(input());
+  const why = {
+    [group(1)]: new SendUnconfirmed('receipt', 'to: another chat'),
+    [group(2)]: new SendUnconfirmed('timeout', null),
+    [group(3)]: new Error('anything else'),
+  };
+  line.sendError = (id) => why[id];
+  await run(dispatch, dispatch.claims(s, s.targets, at));
+  const notes = Object.fromEntries((await journal.recent(100)).map((d) => [d.groupId, [d.status, d.note]]));
+  assert.deepEqual(notes, {
+    [group(1)]: [
+      'unknown',
+      'ไม่ได้รับการยืนยันจาก LINE (ผลที่ได้ไม่ตรงรูปแบบ: to: another chat) โปรดตรวจสอบในกลุ่มก่อนส่งอีกครั้ง',
+    ],
+    [group(2)]: ['unknown', 'ไม่ได้รับการยืนยันจาก LINE (หมดเวลารอ) โปรดตรวจสอบในกลุ่มก่อนส่งอีกครั้ง'],
+    [group(3)]: ['unknown', 'ไม่ได้รับการยืนยันจาก LINE โปรดตรวจสอบในกลุ่มก่อนส่งอีกครั้ง'],
+  });
 });
 
 test('only the group that failed before sending is retried', async () => {

@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ChangeFeed } from '#shared/events/change-feed.js';
-import { type Claim, MessageNotSent, type Trigger } from '#modules/schedule/model/delivery.js';
+import {
+  type Claim,
+  MessageNotSent,
+  OutcomeUnknown,
+  type Trigger,
+} from '#modules/schedule/model/delivery.js';
 import { render, type Target, ticket } from '#modules/schedule/model/schedule.js';
 import { DeliveryJournal } from '#modules/schedule/port/delivery-journal.port.js';
 import { LineMessenger } from '#modules/schedule/port/line-messenger.port.js';
@@ -75,16 +80,23 @@ export class DispatchService {
       } catch (error) {
         if (error instanceof MessageNotSent)
           await this.journal.finish(c.runKey, c.groupId, 'failed', null, 'ระบบยังไม่ได้ส่งข้อความ');
-        else
-          await this.journal.finish(
-            c.runKey,
-            c.groupId,
-            'unknown',
-            null,
-            'ไม่ได้รับการยืนยันจาก LINE โปรดตรวจสอบในกลุ่มก่อนส่งอีกครั้ง',
-          );
+        else await this.journal.finish(c.runKey, c.groupId, 'unknown', null, unconfirmedNote(error));
       }
       this.events.emit('deliveries');
     }
   }
+}
+const unconfirmedReason: Record<OutcomeUnknown['reason'], string> = {
+  timeout: 'หมดเวลารอ',
+  exit: 'คำสั่งส่งแจ้งข้อผิดพลาด',
+  output: 'อ่านผลที่ได้ไม่ได้',
+  receipt: 'ผลที่ได้ไม่ตรงรูปแบบ',
+};
+/** The note on a send that may have gone out: why it is unconfirmed, when known. */
+function unconfirmedNote(error: unknown) {
+  const why =
+    error instanceof OutcomeUnknown
+      ? ' (' + unconfirmedReason[error.reason] + (error.detail ? ': ' + error.detail : '') + ')'
+      : '';
+  return 'ไม่ได้รับการยืนยันจาก LINE' + why + ' โปรดตรวจสอบในกลุ่มก่อนส่งอีกครั้ง';
 }

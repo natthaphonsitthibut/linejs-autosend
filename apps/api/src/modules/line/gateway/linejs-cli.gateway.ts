@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import { type Account, type Group, isGroupId, type LoginState } from '#modules/line/model/account.js';
-import { BeforeSendError, SessionError } from '#modules/line/model/line.errors.js';
+import { BeforeSendError, SendUnconfirmed, SessionError } from '#modules/line/model/line.errors.js';
 import { safeDetail, type SessionErrorKind } from '#modules/line/model/session.js';
 import { LineGateway } from '#modules/line/port/line-gateway.port.js';
 
@@ -108,7 +108,11 @@ const chatList = z.object({
   chats: z.array(z.object({ mid: z.unknown(), name: z.unknown() })).catch([]),
 });
 const loginDone = z.object({ account: z.object({ displayName: someText }).catch({}) });
-const sendReceipt = z.object({ ok: z.literal(true), message: z.object({ id: z.string(), to: z.string() }) });
+/** `to` is optional: LINE's reply to an E2EE group message leaves it out (seen with the real account, 9 Dec 2026). */
+const sendReceipt = z.object({
+  ok: z.literal(true),
+  message: z.object({ id: z.string(), to: z.string().optional() }),
+});
 /** Parsed output, or null when it does not have the expected shape. */
 const read = <S extends z.ZodType>(schema: S, value: unknown): z.output<S> | null => {
   const result = schema.safeParse(value);
@@ -285,12 +289,16 @@ export class LinejsGateway extends LineGateway implements OnApplicationShutdown 
   async send(groupId: string, text: string) {
     if (!isGroupId(groupId) || !text) throw new BeforeSendError('input');
     // `--text=` keeps a message that starts with "-" from being read as an option.
-    const receipt = read(
-      sendReceipt,
-      await this.serial(() => this.invoke(['chats', 'send', groupId, '--text=' + text])),
-    );
-    // No receipt for this group: the command ran, so the message may have gone out (outcome unknown).
-    if (receipt?.message.to !== groupId || !receipt.message.id.trim()) throw new Error('receipt');
+    // From here on the command ran, so any failure means the message may have gone out (outcome unknown).
+    let output: unknown;
+    try {
+      output = await this.serial(() => this.invoke(['chats', 'send', groupId, '--text=' + text]));
+    } catch (error) {
+      throw sendFailure(error);
+    }
+    const receipt = read(sendReceipt, output);
+    if (!receipt?.message.id.trim() || (receipt.message.to !== undefined && receipt.message.to !== groupId))
+      throw new SendUnconfirmed('receipt', receiptProblems(output, groupId));
     return receipt.message.id;
   }
 
@@ -304,6 +312,19 @@ export class LinejsGateway extends LineGateway implements OnApplicationShutdown 
  * Device logouts first: LINE reports them inside AUTH_FAILED too.
  */
 export function sessionFailure(error: unknown): SessionError {
+  const { failure, said } = cliSaid(error);
+  const kind: SessionErrorKind = said.includes('NOT_AUTHORIZED_DEVICE')
+    ? 'logged-out'
+    : /status=40[13]\b|AUTH_FAILED|MUST_REFRESH|INVALID_TOKEN/.test(said)
+      ? 'revoked'
+      : failure?.signal === 'SIGKILL' ||
+          /ETIMEDOUT|ENOTFOUND|ECONNRESET|ECONNREFUSED|EAI_AGAIN|fetch failed|timed out/i.test(said)
+        ? 'network'
+        : 'unknown';
+  return new SessionError(kind, safeDetail(said));
+}
+/** What a failed CLI call said: its {"error"} line on stderr if any, else stderr or the error message. */
+function cliSaid(error: unknown) {
   const failure = error instanceof Error ? (error as Error & { stderr?: unknown; signal?: unknown }) : null;
   const stderr = typeof failure?.stderr === 'string' ? failure.stderr : '';
   const errorLine = stderr
@@ -314,15 +335,36 @@ export function sessionFailure(error: unknown): SessionError {
   const said = cli
     ? `${cli.error.code}: ${cli.error.message ?? ''}`
     : stderr.trim() || (failure?.message ?? '');
-  const kind: SessionErrorKind = said.includes('NOT_AUTHORIZED_DEVICE')
-    ? 'logged-out'
-    : /status=40[13]\b|AUTH_FAILED|MUST_REFRESH|INVALID_TOKEN/.test(said)
-      ? 'revoked'
-      : failure?.signal === 'SIGKILL' ||
-          /ETIMEDOUT|ENOTFOUND|ECONNRESET|ECONNREFUSED|EAI_AGAIN|fetch failed|timed out/i.test(said)
-        ? 'network'
-        : 'unknown';
-  return new SessionError(kind, safeDetail(said));
+  return { failure, said };
+}
+/** Why `chats send` failed after it started. JSON.parse failing on stdout means the CLI printed something else. */
+export function sendFailure(error: unknown): SendUnconfirmed {
+  if (error instanceof SyntaxError) return new SendUnconfirmed('output');
+  const { failure, said } = cliSaid(error);
+  if (failure?.signal === 'SIGKILL') return new SendUnconfirmed('timeout');
+  return new SendUnconfirmed('exit', safeDetail(said));
+}
+/** How the send output differs from a receipt for this group: field names and types only, never values. */
+function receiptProblems(output: unknown, groupId: string): string {
+  const fields = (v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  const top = fields(output);
+  if (!top) return 'not an object';
+  const problems: string[] = [];
+  if (top['ok'] !== true)
+    problems.push(
+      'ok: ' + (top['ok'] === undefined ? 'missing' : top['ok'] === false ? 'false' : typeof top['ok']),
+    );
+  const message = fields(top['message']);
+  if (!message) problems.push('message: missing (keys: ' + Object.keys(top).slice(0, 10).join(', ') + ')');
+  else {
+    const id = message['id'];
+    if (typeof id !== 'string' || !id.trim())
+      problems.push('id: ' + (id === undefined ? 'missing' : typeof id));
+    const to = message['to'];
+    if (to !== undefined && to !== groupId) problems.push('to: another chat');
+  }
+  return problems.join(' · ') || 'unreadable';
 }
 function safeJson(text: string): unknown {
   try {

@@ -11,7 +11,7 @@ import {
   readLoginOutput,
 } from '../dist/modules/line/gateway/linejs-cli.gateway.js';
 import { isLocal } from '../dist/shared/http/local-only.guard.js';
-import { SessionError } from '../dist/modules/line/model/line.errors.js';
+import { SendUnconfirmed, SessionError } from '../dist/modules/line/model/line.errors.js';
 import { BeforeSendError, group } from './support.mjs';
 
 function cli(answers) {
@@ -205,6 +205,12 @@ test('send passes the text as one --text= argument and checks the receipt', asyn
   const g = new LinejsGateway(c.invoke, fakeChild);
   assert.equal(await g.send(group(1), '- เริ่มด้วยขีด'), 'm1');
   assert.deepEqual(c.calls[0], ['chats', 'send', group(1), '--text=- เริ่มด้วยขีด']);
+  // LINE's reply to an E2EE group message carries the ID but no `to`: the command named the group, so the ID is enough.
+  const noTo = new LinejsGateway(
+    cli({ 'chats send': { ok: true, message: { id: 'm2', from: 'u1' } } }).invoke,
+    fakeChild,
+  );
+  assert.equal(await noTo.send(group(1), 'hi'), 'm2');
   for (const reply of [
     { ok: true, message: { id: 'm1', to: group(2) } },
     { ok: true, message: {} },
@@ -215,6 +221,39 @@ test('send passes the text as one --text= argument and checks the receipt', asyn
     await assert.rejects(g2.send(group(1), 'hi'), (e) => !(e instanceof BeforeSendError));
   }
   await assert.rejects(g.send('not-a-group', 'hi'), BeforeSendError);
+});
+
+test('a send that may have gone out says why it is unconfirmed, with nothing secret in it', async () => {
+  const cases = [
+    [
+      Object.assign(new Error('Command failed'), { killed: true, signal: 'SIGKILL', stderr: '' }),
+      'timeout',
+      null,
+    ],
+    [
+      exited(errorLine('E2EE_FAILED', 'no key at https://gf.line.naver.jp/x for ' + 'B'.repeat(40))),
+      'exit',
+      'E2EE_FAILED: no key at [url] for […]',
+    ],
+    [new SyntaxError('Unexpected token S in JSON at position 0'), 'output', null],
+    ['Sent message 1', 'receipt', 'not an object'],
+    [{ ok: true, message: { id: 'm1', to: group(2) } }, 'receipt', 'to: another chat'],
+    [{ ok: true, message: { id: 5, to: group(1) } }, 'receipt', 'id: number'],
+    [{ ok: true, message: { from: 'u1', text: 'hi' } }, 'receipt', 'id: missing'],
+    [{ done: true }, 'receipt', 'ok: missing · message: missing (keys: done)'],
+  ];
+  for (const [answer, reason, detail] of cases) {
+    const g = new LinejsGateway(cli({ 'chats send': answer }).invoke, fakeChild);
+    await assert.rejects(
+      g.send(group(1), 'hi'),
+      (e) =>
+        e instanceof SendUnconfirmed &&
+        !(e instanceof BeforeSendError) &&
+        e.reason === reason &&
+        e.detail === detail,
+      `${reason}: ${JSON.stringify(answer)}`,
+    );
+  }
 });
 
 test('CLI calls run one at a time', async () => {

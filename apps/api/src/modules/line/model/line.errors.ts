@@ -14,6 +14,21 @@ export class SessionError extends BeforeSendError {
   }
 }
 
+/**
+ * The message command ran but its success was not confirmed, so the message may have gone out (outcome unknown).
+ * `timeout`: the command was killed · `exit`: it ended with an error · `output`: it printed no JSON · `receipt`: the
+ * JSON has no message ID for this group. `detail` names only codes and field names: no URL, token or message text.
+ */
+export type UnconfirmedReason = 'timeout' | 'exit' | 'output' | 'receipt';
+export class SendUnconfirmed extends Error {
+  constructor(
+    readonly reason: UnconfirmedReason,
+    readonly detail: string | null = null,
+  ) {
+    super(`send unconfirmed: ${reason}`);
+  }
+}
+
 /** LINE could not list the groups (not connected, session expired or LINE unreachable). */
 export class GroupsUnavailable extends DomainError {
   readonly kind = 'unavailable';

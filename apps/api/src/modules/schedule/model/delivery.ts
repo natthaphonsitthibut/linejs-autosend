@@ -31,6 +31,19 @@ export class MessageNotSent extends Error {
   }
 }
 
+/**
+ * The message command ran but LINE's receipt was not confirmed: it may have gone out. `reason` and `detail` (codes
+ * and field names only) say why, for the owner's note.
+ */
+export class OutcomeUnknown extends Error {
+  constructor(
+    readonly reason: 'timeout' | 'exit' | 'output' | 'receipt',
+    readonly detail: string | null = null,
+  ) {
+    super(`outcome unknown (${reason})`);
+  }
+}
+
 export type Claim = Pick<
   Delivery,
   'runKey' | 'scheduleId' | 'scheduleName' | 'trigger' | 'groupId' | 'groupName' | 'body'
