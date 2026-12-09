@@ -1,5 +1,6 @@
 <app-toasts />
 
+@if (auth.user()) {
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
@@ -68,6 +69,11 @@
         <ng-icon name="simpleLine" />เชื่อมต่อบัญชี LINE
       </button>
       }
+    </div>
+    } @if (auth.user(); as me) {
+    <div class="user">
+      <span class="user-email" [title]="me.email">{{ me.email }}</span>
+      <button type="button" hlmBtn variant="ghost" size="sm" (click)="signOut()">ออกจากระบบ</button>
     </div>
     }
   </div>
@@ -199,3 +205,6 @@
   }
   <router-outlet />
 </main>
+} @else {
+<main class="page"><router-outlet /></main>
+}

@@ -31,7 +31,8 @@ export function isLocal(req: Incoming) {
   );
 }
 
-const external = 'external-route';
+export const externalRouteKey = 'external-route';
+const external = externalRouteKey;
 /**
  * A route LINE calls from outside this machine (a webhook). It must prove who is calling itself (a signature);
  * every other route stays local-only.

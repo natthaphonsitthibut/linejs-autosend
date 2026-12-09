@@ -1,0 +1,48 @@
+<section class="login" aria-labelledby="login-title">
+  <form hlmCard class="login-card" (submit)="$event.preventDefault(); submit()">
+    <h1 id="login-title">{{ mode() === 'login' ? 'เข้าสู่ระบบ' : 'สร้างบัญชี' }}</h1>
+    <div class="field">
+      <label hlmLabel for="login-email">อีเมล</label>
+      <input
+        hlmInput
+        id="login-email"
+        type="email"
+        name="email"
+        autocomplete="email"
+        required
+        [value]="email()"
+        (input)="email.set($any($event.target).value)"
+      />
+    </div>
+    <div class="field">
+      <label hlmLabel for="login-password">รหัสผ่าน</label>
+      <input
+        hlmInput
+        id="login-password"
+        type="password"
+        name="password"
+        [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+        minlength="8"
+        maxlength="128"
+        required
+        [value]="password()"
+        (input)="password.set($any($event.target).value)"
+      />
+      @if (mode() === 'signup') {
+      <p class="muted">อย่างน้อย 8 ตัวอักษร</p>
+      }
+    </div>
+    @if (error()) {
+    <p hlmAlert variant="destructive" role="alert">{{ error() }}</p>
+    }
+    <button type="submit" hlmBtn variant="default" [disabled]="busy()" [attr.aria-busy]="busy()">
+      {{ mode() === 'login' ? 'เข้าสู่ระบบ' : 'สร้างบัญชี' }}
+    </button>
+    <p class="muted switch">
+      {{ mode() === 'login' ? 'ยังไม่มีบัญชี?' : 'มีบัญชีแล้ว?' }}
+      <button type="button" hlmBtn variant="link" size="inline" (click)="switchMode()">
+        {{ mode() === 'login' ? 'สร้างบัญชี' : 'เข้าสู่ระบบ' }}
+      </button>
+    </p>
+  </form>
+</section>

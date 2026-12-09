@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { AuthModule } from '#modules/auth/auth.module.js';
 import { EventsModule } from '#modules/events/events.module.js';
 import { LineModule } from '#modules/line/line.module.js';
 import { OaModule } from '#modules/oa/oa.module.js';
@@ -16,7 +17,7 @@ export const httpProviders = [
 ];
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, EventsModule, LineModule, ScheduleModule, OaModule],
+  imports: [ConfigModule, DatabaseModule, AuthModule, EventsModule, LineModule, ScheduleModule, OaModule],
   providers: httpProviders,
 })
 export class AppModule {}

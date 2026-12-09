@@ -7,6 +7,7 @@ const env = z.object({
   PORT: z.coerce.number().int().min(0).max(65535).default(4314),
   WEB_DIR: z.string().optional(),
   DATA_DIR: z.string().default('runtime'),
+  COOKIE_SECURE: z.string().optional(),
   LINE_DRIVER: z.enum(['sdk', 'cli']).default('sdk'),
   LINE_FAKE: z.string().optional(),
   LINE_OA_CHANNEL_SECRET: z.string().min(1).optional(),
@@ -33,6 +34,8 @@ export class AppConfig {
     /** The LINE OA: the secret that signs its webhooks (none = OA off) and its Messaging API token. Never logged. */
     readonly oaChannelSecret: string | null = null,
     readonly oaAccessToken: string | null = null,
+    /** COOKIE_SECURE=1: the session cookie is sent over HTTPS only (set it when served behind HTTPS). */
+    readonly cookieSecure = false,
   ) {}
 
   static fromEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -53,6 +56,7 @@ export class AppConfig {
       { HOME: e.HOME, PATH: e.PATH },
       e.LINE_OA_CHANNEL_SECRET ?? null,
       e.LINE_OA_ACCESS_TOKEN ?? null,
+      e.COOKIE_SECURE === '1',
     );
   }
 }

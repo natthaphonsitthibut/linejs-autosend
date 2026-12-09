@@ -6,17 +6,25 @@ import { Client } from 'pg';
 const databaseUrl =
   process.env['E2E_DATABASE_URL'] ?? 'postgres://postgres:postgres@127.0.0.1:5433/linejs_autosend_e2e';
 
-/** Every journey starts from an empty database and a disconnected (fake) LINE account. */
+export const owner = { email: 'owner@example.com', password: 'owner-password' };
+
+/**
+ * Every journey starts from an empty database and a disconnected (fake) LINE account, logged in as the owner
+ * (the browser and `request` share the session cookie).
+ */
 export const test = base.extend<{ fresh: undefined }>({
   fresh: [
-    async ({ request }, use) => {
+    async ({ page }, use) => {
       restoreSession();
-      await request.post('/api/line/logout');
       const db = new Client({ connectionString: databaseUrl });
       await db.connect();
       await db.query(
-        'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements RESTART IDENTITY',
+        'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements, user_sessions, users RESTART IDENTITY',
       );
+      expect((await page.request.post('/api/auth/signup', { data: owner })).status()).toBe(201);
+      // Disconnecting the fake account records "disconnected": clear it so the journey starts with no history.
+      await page.request.post('/api/line/logout');
+      await db.query('TRUNCATE session_events RESTART IDENTITY');
       await db.end();
       await use(undefined);
     },

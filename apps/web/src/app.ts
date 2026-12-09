@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   type ElementRef,
   inject,
   type OnInit,
@@ -22,6 +23,7 @@ import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { formatStamp } from './api';
+import { AuthStore } from './core/state/auth.store';
 import { ConsoleStore } from './core/state/console.store';
 import { icons } from './icons';
 import { Qr } from './qr';
@@ -58,6 +60,7 @@ const pageOf = (url: string) =>
 })
 export class App implements OnInit {
   readonly store = inject(ConsoleStore);
+  readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   readonly formatStamp = formatStamp;
 
@@ -128,7 +131,18 @@ export class App implements OnInit {
     });
   }
   ngOnInit() {
-    this.store.start();
+    // The console's data loads once someone is logged in (start() runs only once).
+    void this.auth.known().then((me) => {
+      if (me) this.store.start();
+    });
+  }
+  /** After logging in on the login page. */
+  private readonly startOnLogin = effect(() => {
+    if (this.auth.user()) this.store.start();
+  });
+  /** Logs this browser out of the console (not the LINE account). */
+  signOut() {
+    void this.auth.logout();
   }
   private placeIndicator() {
     const bar = this.indicator()?.nativeElement;
