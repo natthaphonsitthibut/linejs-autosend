@@ -7,6 +7,7 @@ import { CreateSchedules1796900000000 } from './migrations/1796900000000-create-
 import { CreateSessionEvents1797000000000 } from './migrations/1797000000000-create-session-events.js';
 import { AddDeliveryCheckedAt1797100000000 } from './migrations/1797100000000-add-delivery-checked-at.js';
 import { CreateCaseAcknowledgements1797200000000 } from './migrations/1797200000000-create-case-acknowledgements.js';
+import { AddScheduleKind1797300000000 } from './migrations/1797300000000-add-schedule-kind.js';
 
 export const entities = [
   ScheduleEntity,
@@ -20,6 +21,7 @@ export const migrations = [
   CreateSessionEvents1797000000000,
   AddDeliveryCheckedAt1797100000000,
   CreateCaseAcknowledgements1797200000000,
+  AddScheduleKind1797300000000,
 ];
 
 /** Migrations run on start so the owner never has to type a command; synchronize stays off. */

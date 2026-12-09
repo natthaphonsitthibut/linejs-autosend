@@ -3,9 +3,15 @@ export interface Target {
   groupName: string;
   message: string;
 }
+/** weekly: on the chosen weekdays, every week · once: on one date only. */
+export type ScheduleKind = 'weekly' | 'once';
 export interface ScheduleInput {
   name: string;
+  kind: ScheduleKind;
+  /** The one date (YYYY-MM-DD, Bangkok) of a `once` round; null for a weekly round. */
+  date: string | null;
   time: string;
+  /** Weekdays of a weekly round (0 = Sunday); empty for a `once` round. */
   days: number[];
   enabled: boolean;
   targets: Target[];
@@ -89,12 +95,22 @@ export interface Due {
   time: string;
   runKey: string;
 }
+/** Whether the round goes out on this Bangkok date. */
+function runsOn(s: Pick<ScheduleInput, 'kind' | 'date' | 'days'>, date: string) {
+  return s.kind === 'once' ? s.date === date : s.days.includes(weekday(date));
+}
+/** A one-time round switched on for a moment that has already passed: it could never go out. */
+export function onceInThePast(s: ScheduleInput, now: Date) {
+  return (
+    s.kind === 'once' && s.enabled && s.date !== null && instant(s.date, s.time).getTime() <= now.getTime()
+  );
+}
 /** The round occurrence that should go out now, if any (within the grace window and set before it was due). */
 export function dueOccurrence(s: Schedule, now: Date): Due | null {
   if (!s.enabled) return null;
   const today = bangkokParts(now).date;
   for (const date of [today, addDays(today, -1)]) {
-    if (!s.days.includes(weekday(date))) continue;
+    if (!runsOn(s, date)) continue;
     const at = instant(date, s.time).getTime();
     const late = now.getTime() - at;
     if (late >= 0 && late < graceMinutes * 60_000 && Date.parse(s.updatedAt) < at) {
@@ -105,6 +121,10 @@ export function dueOccurrence(s: Schedule, now: Date): Due | null {
 }
 export function nextRun(s: Schedule, now: Date): Date | null {
   if (!s.enabled) return null;
+  if (s.kind === 'once') {
+    const at = s.date ? instant(s.date, s.time) : null;
+    return at && at.getTime() > now.getTime() ? at : null;
+  }
   const today = bangkokParts(now).date;
   for (let i = 0; i <= 7; i++) {
     const date = addDays(today, i);

@@ -18,6 +18,13 @@ export class ScheduleEntity {
   @Column({ name: 'name', type: 'text' })
   name!: string;
 
+  @Column({ name: 'kind', type: 'text' })
+  kind!: 'weekly' | 'once';
+
+  /** YYYY-MM-DD as text (TypeORM reads a date column as a string). */
+  @Column({ name: 'date', type: 'date', nullable: true })
+  date!: string | null;
+
   @Column({ name: 'time', type: 'char', length: 5 })
   time!: string;
 

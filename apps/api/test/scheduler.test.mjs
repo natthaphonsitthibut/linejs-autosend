@@ -75,3 +75,39 @@ test('a manual send of the round does not stop or double the scheduled one', asy
   await tick(w.scheduler, '2026-12-08T01:00:20Z');
   assert.equal(w.line.sent.length, 6);
 });
+
+test('a one-time round fires on its date only, within the same grace window, and never again', async () => {
+  const { scheduler, line, schedules, s } = await world({
+    kind: 'once',
+    date: '2026-12-18',
+    days: [],
+    time: '09:00',
+  });
+  await tick(scheduler, '2026-12-11T02:00:00Z'); // a week earlier, same weekday and time
+  await tick(scheduler, '2026-12-18T01:59:00Z'); // 08:59
+  assert.equal(line.sent.length, 0);
+  await tick(scheduler, '2026-12-18T02:14:00Z'); // 09:14, still inside the grace window
+  assert.equal(line.sent.length, 3);
+  await tick(scheduler, '2026-12-18T02:14:30Z');
+  await tick(scheduler, '2026-12-25T02:00:00Z');
+  assert.equal(line.sent.length, 3);
+  assert.equal((await schedules.get(s.id)).date, '2026-12-18');
+});
+
+test('a one-time round past its grace window does not go out', async () => {
+  const { scheduler, line } = await world({ kind: 'once', date: '2026-12-18', days: [], time: '09:00' });
+  await tick(scheduler, '2026-12-18T02:15:00Z'); // 09:15
+  assert.equal(line.sent.length, 0);
+});
+
+test('next run of a one-time round: its date and time while ahead, then none', async () => {
+  const { nextRun } = await import('../dist/modules/schedule/model/schedule.js');
+  const s = {
+    ...input({ kind: 'once', date: '2026-12-18', days: [], time: '09:00' }),
+    id: 1,
+    updatedAt: '2026-12-01T00:00:00Z',
+  };
+  assert.equal(nextRun(s, new Date('2026-12-10T00:00:00Z')).toISOString(), '2026-12-18T02:00:00.000Z');
+  assert.equal(nextRun(s, new Date('2026-12-18T02:00:00Z')), null);
+  assert.equal(nextRun({ ...s, enabled: false }, new Date('2026-12-10T00:00:00Z')), null);
+});

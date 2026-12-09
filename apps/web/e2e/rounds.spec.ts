@@ -198,3 +198,36 @@ test('days clicked quickly: what is shown pressed is exactly what is saved', asy
     page.getByRole('row', { name: /รอบคลิกเร็ว/ }).getByRole('img', { name: 'วันพฤหัสบดี วันอาทิตย์' }),
   ).toBeVisible();
 });
+
+test('a one-time round: pick a date in the calendar, then it is listed with that date and time', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await connect(page);
+  await page.getByRole('button', { name: 'เพิ่มรอบการส่ง' }).first().click();
+  await page.getByLabel('ชื่อรอบการส่ง').fill('ประชุมใหญ่');
+  await page.getByRole('button', { name: 'ครั้งเดียว', exact: true }).click();
+  // Weekdays are for weekly rounds only.
+  await expect(page.getByRole('button', { name: 'วันจันทร์', exact: true })).toBeHidden();
+  await setTime(page, '09:00');
+  await pickGroups(page, [1]);
+  await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('กรุณาเลือกวันที่ส่ง');
+
+  // The picker's button reads "เลือกวันที่ส่ง" until a date is chosen, then the date itself.
+  const trigger = page.locator('[data-slot="date-picker-trigger"]').getByRole('button');
+  await expect(trigger).toHaveText('เลือกวันที่ส่ง');
+  await trigger.click();
+  await page.getByRole('button', { name: 'เดือนถัดไป' }).click();
+  await page
+    .locator('[brncalendarcellbutton]:not([data-outside])')
+    .getByText('15', { exact: true })
+    .first()
+    .click();
+  await expect(trigger).toHaveText(/^\s*วัน.+ที่ 15 .+ 25\d\d\s*$/);
+  await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
+
+  const row = page.getByRole('row', { name: /ประชุมใหญ่/ });
+  await expect(row).toContainText(/ครั้งเดียว · .* 15 /);
+  await expect(row).toContainText('09:00');
+});

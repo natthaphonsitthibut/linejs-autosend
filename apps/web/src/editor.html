@@ -30,6 +30,35 @@
         <app-time-picker [(value)]="time" label="เวลาส่ง" [quick]="quickTimes" />
       </div>
       <fieldset class="field">
+        <legend hlmLabel>การส่ง</legend>
+        <div
+          hlmToggleGroup
+          type="single"
+          class="grid w-full grid-cols-2 gap-1"
+          [value]="kind()"
+          (valueChange)="$event && kind.set($any($event))"
+        >
+          <button type="button" hlmToggleGroupItem value="weekly">ทุกสัปดาห์</button>
+          <button type="button" hlmToggleGroupItem value="once">ครั้งเดียว</button>
+        </div>
+      </fieldset>
+      @if (kind() === 'once') {
+      <div class="field">
+        <span hlmLabel id="date-label">วันที่ส่ง</span>
+        <hlm-date-picker
+          [date]="pickedDate()"
+          [minDate]="today"
+          [formatDate]="formatLongDate"
+          autoCloseOnSelect
+          (dateChange)="setDate($event)"
+        >
+          <hlm-date-picker-trigger class="w-full" aria-labelledby="date-label"
+            >เลือกวันที่ส่ง</hlm-date-picker-trigger
+          >
+        </hlm-date-picker>
+      </div>
+      } @else {
+      <fieldset class="field">
         <legend hlmLabel>วันที่ส่ง</legend>
         <div
           hlmToggleGroup
@@ -60,6 +89,7 @@
           </button>
         </div>
       </fieldset>
+      }
       <div class="field flex items-center justify-between">
         <span hlmLabel id="enabled-label">เปิดใช้งาน</span>
         <hlm-switch

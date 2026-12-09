@@ -6,7 +6,7 @@ import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmSwitch } from '@spartan-ng/helm/switch';
 import { HlmTableImports } from '@spartan-ng/helm/table';
-import { daysLabel, formatWhen, type ScheduleView, week } from '../../api';
+import { daysLabel, formatDate, formatWhen, type ScheduleView, week } from '../../api';
 import { ConsoleStore } from '../../core/state/console.store';
 import { icons } from '../../icons';
 
@@ -23,6 +23,7 @@ export class RoundsPage {
   private readonly router = inject(Router);
   readonly daysLabel = daysLabel;
   readonly formatWhen = formatWhen;
+  readonly formatDate = formatDate;
   readonly week = week;
 
   readonly schedules = this.store.schedules;

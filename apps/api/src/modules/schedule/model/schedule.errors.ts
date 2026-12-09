@@ -7,6 +7,12 @@ export class InvalidSchedule extends DomainError {
     super('INVALID_SCHEDULE', message);
   }
 }
+/** A one-time round switched on for a moment that has passed. */
+export class ScheduleInThePast extends InvalidSchedule {
+  constructor() {
+    super('วันเวลาที่เลือกผ่านไปแล้ว โปรดเลือกวันเวลาใหม่ หรือปิดการใช้งานรอบนี้');
+  }
+}
 /** A test send or preview without a group or with an empty/too long message. */
 export class InvalidMessage extends DomainError {
   readonly kind = 'bad_request';

@@ -161,6 +161,34 @@ function contract() {
     assert.deepEqual(await (await api.get('/api/schedules')).json(), []);
   });
 
+  test('a one-time round: saved with its date, next run on that date; a past date only while switched off', async () => {
+    const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const ahead = await api.post(
+      '/api/schedules',
+      input({ kind: 'once', date: day(3), time: '09:00', days: [] }),
+    );
+    assert.equal(ahead.status, 201);
+    const saved = scheduleResponse.parse(await ahead.json());
+    assert.deepEqual([saved.kind, saved.date, saved.days], ['once', day(3), []]);
+    assert.equal(saved.nextRun, new Date(`${day(3)}T09:00:00+07:00`).toISOString());
+    const listed = schedulesResponse.parse(await (await api.get('/api/schedules')).json());
+    assert.equal(listed.find((r) => r.id === saved.id).date, day(3));
+    const past = input({ kind: 'once', date: day(-2), time: '09:00', days: [] });
+    assert.deepEqual(await failure(await api.post('/api/schedules', past)), {
+      status: 400,
+      code: 'INVALID_SCHEDULE',
+      message: 'วันเวลาที่เลือกผ่านไปแล้ว โปรดเลือกวันเวลาใหม่ หรือปิดการใช้งานรอบนี้',
+    });
+    assert.deepEqual(await failure(await api.put(`/api/schedules/${saved.id}`, past)), {
+      status: 400,
+      code: 'INVALID_SCHEDULE',
+      message: 'วันเวลาที่เลือกผ่านไปแล้ว โปรดเลือกวันเวลาใหม่ หรือปิดการใช้งานรอบนี้',
+    });
+    const off = await api.post('/api/schedules', { ...past, enabled: false });
+    assert.equal(off.status, 201);
+    assert.equal((await off.json()).nextRun, null);
+  });
+
   test('rounds: bad input is 400 and a missing round is 404, with a Thai reason', async () => {
     assert.deepEqual(await failure(await api.post('/api/schedules', input({ name: '' }))), {
       status: 400,

@@ -56,6 +56,8 @@ export function setup({
 
 export const input = (over = {}) => ({
   name: 'รอบเช้า',
+  kind: 'weekly',
+  date: null,
   time: '08:00',
   days: [1, 2, 3, 4, 5],
   enabled: true,

@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ChangeFeed } from '#shared/events/change-feed.js';
 import { toScheduleView } from '#modules/schedule/dto/schedule.response.js';
-import { ScheduleNotFound } from '#modules/schedule/model/schedule.errors.js';
-import type { ScheduleInput } from '#modules/schedule/model/schedule.js';
+import { ScheduleInThePast, ScheduleNotFound } from '#modules/schedule/model/schedule.errors.js';
+import { onceInThePast, type ScheduleInput } from '#modules/schedule/model/schedule.js';
 import { ScheduleRepository } from '#modules/schedule/port/schedule-repository.port.js';
 
 @Injectable()
@@ -12,6 +12,7 @@ export class UpdateScheduleService {
     private readonly events: ChangeFeed,
   ) {}
   async execute(id: number, input: ScheduleInput) {
+    if (onceInThePast(input, new Date())) throw new ScheduleInThePast();
     const saved = await this.schedules.update(id, input);
     if (!saved) throw new ScheduleNotFound();
     this.events.emit('schedules');
