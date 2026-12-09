@@ -7,7 +7,9 @@ import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { AppModule, httpProviders } from '../dist/app.module.js';
 import { AuthModule } from '../dist/modules/auth/auth.module.js';
+import { LoginAttempts } from '../dist/modules/auth/port/login-attempts.port.js';
 import { SessionStore } from '../dist/modules/auth/port/session-store.port.js';
+import { InMemoryLoginAttempts } from '../dist/modules/auth/repository/in-memory-login-attempts.repository.js';
 import { UserStore } from '../dist/modules/auth/port/user-store.port.js';
 import { WorkspaceStore } from '../dist/modules/workspace/port/workspace-store.port.js';
 import { InMemoryWorkspaceStore } from '../dist/modules/workspace/repository/in-memory-workspace-store.repository.js';
@@ -190,6 +192,8 @@ export async function startApi(
         .useValue(users)
         .overrideProvider(SessionStore)
         .useValue(new InMemorySessionStore(users))
+        .overrideProvider(LoginAttempts)
+        .useValue(new InMemoryLoginAttempts())
         .overrideProvider(WorkspaceStore)
         .useValue(new InMemoryWorkspaceStore(users));
   builder = builder
@@ -302,7 +306,7 @@ export async function startApi(
       await app
         .get(DataSource)
         .query(
-          'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements, line_oa_channels, line_accounts, workspace_invitations, workspace_members, workspaces, user_sessions, users RESTART IDENTITY',
+          'TRUNCATE login_attempts, deliveries, schedule_targets, schedules, session_events, case_acknowledgements, line_oa_channels, line_accounts, workspace_invitations, workspace_members, workspaces, user_sessions, users RESTART IDENTITY',
         );
       clock.offset = 0;
       if (!anonymous) await signIn();

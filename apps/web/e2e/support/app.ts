@@ -21,7 +21,7 @@ export const test = base.extend<{ fresh: undefined }>({
       const db = new Client({ connectionString: databaseUrl });
       await db.connect();
       await db.query(
-        'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements, line_oa_channels, line_accounts, workspace_invitations, workspace_members, workspaces, user_sessions, users RESTART IDENTITY',
+        'TRUNCATE login_attempts, deliveries, schedule_targets, schedules, session_events, case_acknowledgements, line_oa_channels, line_accounts, workspace_invitations, workspace_members, workspaces, user_sessions, users RESTART IDENTITY',
       );
       expect((await page.request.post('/api/auth/signup', { data: owner })).status()).toBe(201);
       expect((await page.request.post('/api/workspaces', { data: { name: team } })).status()).toBe(201);
