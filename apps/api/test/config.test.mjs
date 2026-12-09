@@ -41,3 +41,14 @@ test('LINE_DRIVER picks how LINE is reached: the in-process SDK by default, the 
   assert.equal(AppConfig.fromEnv({ DATABASE_URL: url, LINE_DRIVER: 'cli' }).lineDriver, 'cli');
   assert.throws(() => AppConfig.fromEnv({ DATABASE_URL: url, LINE_DRIVER: 'http' }), /LINE_DRIVER/);
 });
+
+test('the LINE OA is off unless its channel secret is set; its access token is optional', () => {
+  const off = AppConfig.fromEnv({ DATABASE_URL: url });
+  assert.deepEqual([off.oaChannelSecret, off.oaAccessToken], [null, null]);
+  const on = AppConfig.fromEnv({ DATABASE_URL: url, LINE_OA_CHANNEL_SECRET: 's', LINE_OA_ACCESS_TOKEN: 't' });
+  assert.deepEqual([on.oaChannelSecret, on.oaAccessToken], ['s', 't']);
+  assert.throws(
+    () => AppConfig.fromEnv({ DATABASE_URL: url, LINE_OA_CHANNEL_SECRET: '' }),
+    /LINE_OA_CHANNEL_SECRET/,
+  );
+});

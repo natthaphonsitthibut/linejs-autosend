@@ -6,7 +6,9 @@ import { webAppFallback } from '#shared/http/web-app.fallback.js';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // rawBody: the OA webhook's signature is over the exact bytes LINE sent.
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest's options are a plain object
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   const config = app.get(AppConfig);
   app.useStaticAssets(config.webDir, { index: 'index.html' });
   app.use(webAppFallback(config.webDir));

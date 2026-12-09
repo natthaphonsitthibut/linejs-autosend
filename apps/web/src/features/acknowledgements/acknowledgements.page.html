@@ -1,0 +1,43 @@
+<section class="view" aria-labelledby="acknowledgements-title">
+  <div class="section-head">
+    <div>
+      <h1 id="acknowledgements-title">การรับทราบเคส</h1>
+      <p class="muted">
+        @if (rows(); as list) { @if (list.length) { {{ list.length }} รายการล่าสุด } @else { ยังไม่มีการรับทราบ } }
+        @else { <span hlmSkeleton class="line-skeleton" aria-hidden="true"></span> }
+      </p>
+    </div>
+  </div>
+
+  @if (rows(); as list) { @if (!list.length) {
+  <div hlmCard class="empty compact">
+    <h2>ยังไม่มีใครกดรับทราบ</h2>
+    <p class="muted">เมื่อมีคนกด "รับทราบ" ใต้การ์ดแจ้งเคสในกลุ่ม LINE รายการจะแสดงที่นี่ทันที</p>
+  </div>
+  } @else {
+  <div hlmCard class="table-wrap">
+    <table hlmTable aria-labelledby="acknowledgements-title">
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh scope="col">วันเวลา</th>
+          <th hlmTh scope="col">เลขที่เคส</th>
+          <th hlmTh scope="col">ผู้รับทราบ</th>
+          <th hlmTh scope="col">กลุ่ม</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (a of list; track a.id) { @let at = formatStamp(a.at);
+        <tr hlmTr>
+          <td hlmTd class="stamp" data-label="วันเวลา">
+            <span>{{ at.date }}</span> <span class="mono">{{ at.time }}</span>
+          </td>
+          <td hlmTd class="mono" data-label="เลขที่เคส">{{ a.ticket }}</td>
+          <td hlmTd data-label="ผู้รับทราบ">{{ a.displayName }}</td>
+          <td hlmTd data-label="กลุ่ม">{{ groupName(a.groupId) }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  } }
+</section>

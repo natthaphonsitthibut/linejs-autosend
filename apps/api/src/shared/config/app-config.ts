@@ -9,6 +9,8 @@ const env = z.object({
   DATA_DIR: z.string().default('runtime'),
   LINE_DRIVER: z.enum(['sdk', 'cli']).default('sdk'),
   LINE_FAKE: z.string().optional(),
+  LINE_OA_CHANNEL_SECRET: z.string().min(1).optional(),
+  LINE_OA_ACCESS_TOKEN: z.string().min(1).optional(),
   LINE_FAKE_STEP_MS: z.coerce.number().int().positive().default(1500),
   HOME: z.string().optional(),
   PATH: z.string().optional(),
@@ -28,6 +30,9 @@ export class AppConfig {
     readonly lineFakeStepMs: number,
     /** The few variables the LINE CLI child process needs (it gets nothing else). */
     readonly cliEnv: { HOME?: string | undefined; PATH?: string | undefined },
+    /** The LINE OA: the secret that signs its webhooks (none = OA off) and its Messaging API token. Never logged. */
+    readonly oaChannelSecret: string | null = null,
+    readonly oaAccessToken: string | null = null,
   ) {}
 
   static fromEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -46,6 +51,8 @@ export class AppConfig {
       e.LINE_FAKE === '1',
       e.LINE_FAKE_STEP_MS,
       { HOME: e.HOME, PATH: e.PATH },
+      e.LINE_OA_CHANNEL_SECRET ?? null,
+      e.LINE_OA_ACCESS_TOKEN ?? null,
     );
   }
 }

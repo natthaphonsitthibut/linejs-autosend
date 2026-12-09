@@ -1,4 +1,5 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { DomainError } from '#shared/errors/domain-error.js';
 
 export class NotLocalRequest extends DomainError {
@@ -30,9 +31,18 @@ export function isLocal(req: Incoming) {
   );
 }
 
+const external = 'external-route';
+/**
+ * A route LINE calls from outside this machine (a webhook). It must prove who is calling itself (a signature);
+ * every other route stays local-only.
+ */
+export const ExternalRoute = () => SetMetadata(external, true);
+
 @Injectable()
 export class LocalOnlyGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
   canActivate(context: ExecutionContext) {
+    if (this.reflector.get<boolean | undefined>(external, context.getHandler())) return true;
     if (!isLocal(context.switchToHttp().getRequest<Incoming>())) throw new NotLocalRequest();
     return true;
   }

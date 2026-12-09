@@ -3,6 +3,7 @@ import { DomainError, DomainErrorKind } from '#shared/errors/domain-error.js';
 
 const status: Record<DomainErrorKind, HttpStatus> = {
   bad_request: HttpStatus.BAD_REQUEST,
+  unauthorized: HttpStatus.UNAUTHORIZED,
   forbidden: HttpStatus.FORBIDDEN,
   not_found: HttpStatus.NOT_FOUND,
   conflict: HttpStatus.CONFLICT,

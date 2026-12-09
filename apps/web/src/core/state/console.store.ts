@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, type OnDestroy, signal } from '@angular/core';
 import {
+  type Acknowledgement,
   type AccountStatus,
   api,
   ApiError,
@@ -42,6 +43,8 @@ export class ConsoleStore implements OnDestroy {
   readonly history = signal<Delivery[] | null>(null);
   /** Connections, drops and disconnections of the LINE account, newest first. */
   readonly sessions = signal<SessionEvent[] | null>(null);
+  /** Who acknowledged which case through the LINE OA, newest first. */
+  readonly acknowledgements = signal<Acknowledgement[] | null>(null);
   /** The one action waiting for the owner's confirmation, anywhere on screen. */
   readonly confirm = signal<Confirm>(null);
   readonly loadError = signal('');
@@ -108,6 +111,7 @@ export class ConsoleStore implements OnDestroy {
       this.loadAccount(true),
       this.loadSchedules(),
       this.loadHistory(),
+      this.loadAcknowledgements(),
     ]);
     if (this.loggedIn()) void this.loadGroups();
     this.listen();
@@ -136,7 +140,7 @@ export class ConsoleStore implements OnDestroy {
     feed.onerror = () => {
       this.live.set(false);
     };
-    for (const type of ['deliveries', 'schedules', 'account']) {
+    for (const type of ['deliveries', 'schedules', 'account', 'acknowledgements']) {
       feed.addEventListener(type, () => {
         this.pending.add(type);
         clearTimeout(this.flush);
@@ -154,7 +158,9 @@ export class ConsoleStore implements OnDestroy {
           ? this.loadHistory()
           : k === 'schedules'
             ? this.loadSchedules()
-            : this.loadAccount(),
+            : k === 'acknowledgements'
+              ? this.loadAcknowledgements()
+              : this.loadAccount(),
       ),
     );
     if (!wasExpired && this.expired()) this.toasts.show('การเชื่อมต่อบัญชี LINE หลุด โปรดเชื่อมต่อใหม่', 'error');
@@ -213,6 +219,13 @@ export class ConsoleStore implements OnDestroy {
       }
       this.seen = new Set(rows.map((r) => r.id));
       this.history.set(rows);
+    } catch (e) {
+      this.loadError.set(text(e));
+    }
+  }
+  async loadAcknowledgements() {
+    try {
+      this.acknowledgements.set(await api.acknowledgements());
     } catch (e) {
       this.loadError.set(text(e));
     }

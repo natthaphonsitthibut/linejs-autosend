@@ -23,5 +23,11 @@ export const routes: Routes = [
     title: 'ประวัติการส่ง · ระบบส่งข้อความ LINE',
     loadComponent: () => import('./features/history/history.page').then((m) => m.HistoryPage),
   },
+  {
+    path: 'acknowledgements',
+    title: 'การรับทราบเคส · ระบบส่งข้อความ LINE',
+    loadComponent: () =>
+      import('./features/acknowledgements/acknowledgements.page').then((m) => m.AcknowledgementsPage),
+  },
   { path: '**', redirectTo: 'rounds' },
 ];
