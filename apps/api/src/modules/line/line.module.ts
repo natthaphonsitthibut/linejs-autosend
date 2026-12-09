@@ -8,6 +8,7 @@ import { ChangeFeedModule } from '#shared/events/change-feed.module.js';
 import { LineController } from './controller/line.controller.js';
 import { FakeLineGateway } from './gateway/fake-line.gateway.js';
 import { cliInvoke, cliSpawn, LinejsGateway, profilePath } from './gateway/linejs-cli.gateway.js';
+import { LinejsSdk, LinejsSdkGateway } from './gateway/linejs-sdk.gateway.js';
 import { LineGateway } from './port/line-gateway.port.js';
 import { SessionLog } from './port/session-log.port.js';
 import { TypeOrmSessionLog } from './repository/typeorm-session-log.repository.js';
@@ -23,7 +24,10 @@ import { SessionMonitor } from './service/session-monitor.service.js';
 import { StartLineLoginService } from './service/start-line-login.service.js';
 import { VerifyLineSessionService } from './service/verify-line-session.service.js';
 
-/** The real LINEJS CLI, or the fake for demos and journeys (LINE_FAKE=1). One instance: CLI calls run one at a time. */
+/**
+ * The real LINE through LINEJS (the SDK in this server, or the CLI with LINE_DRIVER=cli; both share the session file),
+ * or the fake for demos and journeys (LINE_FAKE=1). One instance: calls to LINE run one at a time.
+ */
 function lineGateway(config: AppConfig): LineGateway {
   if (config.lineFake)
     return new FakeLineGateway({
@@ -34,6 +38,7 @@ function lineGateway(config: AppConfig): LineGateway {
   process.umask(0o077);
   mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
   const profile = profilePath(config.dataDir);
+  if (config.lineDriver === 'sdk') return new LinejsSdkGateway(new LinejsSdk(profile));
   return new LinejsGateway(cliInvoke(profile, config.cliEnv), cliSpawn(profile, config.cliEnv));
 }
 

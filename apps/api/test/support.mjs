@@ -92,6 +92,7 @@ const config = (databaseUrl) =>
     0,
     '/nonexistent',
     mkdtempSync(join(tmpdir(), 'linejs-autosend-test-')),
+    'sdk',
     true,
     5,
     {},
