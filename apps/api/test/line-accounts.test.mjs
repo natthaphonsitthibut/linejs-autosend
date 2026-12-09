@@ -32,10 +32,14 @@ describe(
     contract();
 
     test('a deleted user leaves the account connected by no one (ON DELETE SET NULL)', async () => {
-      await api.connect();
-      await status(); // the console sees the login done: the connector is recorded
+      const nid = await member('nid@example.com', 'editor');
+      await nid.post(api.a('/login'));
+      await connected(nid);
       const db = api.app.get(DataSource);
-      await db.query(`DELETE FROM users WHERE email = 'owner@example.com'`);
+      await db.query(`DELETE FROM users WHERE email = 'nid@example.com'`);
+      const after = statusOf(await (await api.get(api.a('/status'))).json());
+      assert.equal(after.loggedIn, true);
+      assert.equal(after.connectedBy, null);
       const [row] = await db.query('SELECT connected_by, connected_at FROM line_accounts');
       assert.equal(row.connected_by, null);
       assert.ok(row.connected_at);
@@ -62,8 +66,16 @@ const otherTeam = async () => {
   const account = (await (await dao.post(`/api/w/${team}/line/accounts`, {})).json()).id;
   return { dao, team, account, path: (p = '') => `/api/w/${team}/line/accounts/${account}${p}` };
 };
+/** A member of the first team with this role (invited by the owner, invitation accepted). */
+const member = async (email, role) => {
+  const { token } = await (await api.post(api.w('/invitations'), { email, role })).json();
+  const who = await api.user(email);
+  await who.post(`/api/invitations/${token}/accept`);
+  return who;
+};
 const statusOf = (body) => lineAccountResponse.omit({ id: true, name: true }).parse(body);
-const status = async () => statusOf(await (await api.get(api.a('/status'))).json());
+/** Waits until the fake LINE finished the QR and PIN steps and the console saw it. */
+const connected = (who) => until(async () => (await (await who.get(api.a('/login'))).json()).step === 'done');
 const sign = (body, key) => createHmac('sha256', key).update(body).digest('base64');
 const press = (ticket, userId = 'U1') =>
   JSON.stringify({
@@ -118,48 +130,90 @@ function contract() {
     assert.equal((await other.dao.get(api.a('/status'))).status, 404);
   });
 
-  test('only the owner connects, disconnects and manages accounts; every member may look and check', async () => {
-    const { token } = await (
-      await api.post(api.w('/invitations'), { email: 'editor@example.com', role: 'editor' })
-    ).json();
-    const editor = await api.user('editor@example.com');
-    await editor.post(`/api/invitations/${token}/accept`);
+  test('only the owner manages accounts; a viewer cannot connect; every member may look and check', async () => {
+    const editor = await member('editor@example.com', 'editor');
+    const viewer = await member('viewer@example.com', 'viewer');
     for (const res of [
-      await editor.post(api.a('/login')),
-      await editor.post(api.a('/logout')),
-      await editor.post(api.a('/login/cancel')),
       await editor.post(api.w('/line/accounts'), {}),
+      await editor.put(api.a(), { name: 'บอท' }),
       await editor.del(api.a()),
+      await viewer.post(api.a('/login')),
+      await viewer.post(api.a('/login/cancel')),
+      await viewer.post(api.a('/logout')),
     ])
       assert.deepEqual(await error(res), { status: 403, code: 'WORKSPACE_FORBIDDEN' });
-    assert.equal((await editor.get(api.a('/status'))).status, 200);
-    assert.equal((await editor.post(api.a('/check'))).status, 200);
-    assert.equal((await editor.get(api.a('/sessions'))).status, 200);
+    for (const who of [editor, viewer]) {
+      assert.equal((await who.get(api.a('/status'))).status, 200);
+      assert.equal((await who.post(api.a('/check'))).status, 200);
+      assert.equal((await who.get(api.a('/sessions'))).status, 200);
+    }
   });
 
-  test('whoever connects an account is recorded with the time; disconnecting forgets them', async () => {
-    assert.deepEqual([(await status()).connectedBy, (await status()).connectedAt], [null, null]);
-    await api.connect();
+  test('an editor connects an unconnected account and is recorded as who connected it', async () => {
+    await api.post(api.a('/logout'));
+    const nid = await member('nid@example.com', 'editor');
+    assert.equal(statusOf(await (await api.get(api.a('/status'))).json()).connectedBy, null);
+    assert.equal((await nid.post(api.a('/login'))).status, 200);
+    await connected(nid);
     const [mine] = lineAccountsResponse.parse(await (await api.get(api.w('/line/accounts'))).json());
-    assert.equal(mine.connectedBy, 'owner@example.com');
+    assert.equal(mine.connectedBy, 'nid@example.com');
     assert.ok(mine.connectedAt);
-    assert.equal((await api.post(api.a('/logout'))).status, 204);
-    assert.deepEqual([(await status()).connectedBy, (await status()).connectedAt], [null, null]);
   });
 
-  test('a cancelled login records no one', async () => {
-    await api.post(api.a('/login'));
+  test("another editor can neither take over nor end someone else's connection; they and the owner can", async () => {
+    await api.post(api.a('/logout'));
+    const nid = await member('nid@example.com', 'editor');
+    const ton = await member('ton@example.com', 'editor');
+    await nid.post(api.a('/login'));
+    await connected(nid);
+    for (const res of [await ton.post(api.a('/login')), await ton.post(api.a('/logout'))])
+      assert.deepEqual(await error(res), { status: 403, code: 'LINE_ACCOUNT_NOT_YOURS' });
+    assert.equal((await nid.post(api.a('/logout'))).status, 204);
+    assert.equal(statusOf(await (await api.get(api.a('/status'))).json()).connectedBy, null);
+    await nid.post(api.a('/login'));
+    await connected(nid);
+    assert.equal((await api.post(api.a('/logout'))).status, 204);
+  });
+
+  test('only the owner or whoever asked for the QR cancels it; a cancelled login records no one', async () => {
+    await api.post(api.a('/logout'));
+    const nid = await member('nid@example.com', 'editor');
+    const ton = await member('ton@example.com', 'editor');
+    await nid.post(api.a('/login'));
+    assert.deepEqual(await error(await ton.post(api.a('/login/cancel'))), {
+      status: 403,
+      code: 'LINE_ACCOUNT_NOT_YOURS',
+    });
     assert.equal((await api.post(api.a('/login/cancel'))).status, 204);
+    await nid.post(api.a('/login'));
+    assert.equal((await nid.post(api.a('/login/cancel'))).status, 204);
     await new Promise((r) => setTimeout(r, 60));
-    assert.deepEqual([(await status()).loggedIn, (await status()).connectedBy], [false, null]);
+    const after = statusOf(await (await api.get(api.a('/status'))).json());
+    assert.equal(after.loggedIn, false);
+    assert.equal(after.connectedBy, null);
+  });
+
+  test('a connection nobody is recorded for (made before this rule) is ended by the owner only', async () => {
+    const ton = await member('ton@example.com', 'editor');
+    api.line.connect(); // as if connected before connections were recorded
+    assert.deepEqual(await error(await ton.post(api.a('/logout'))), {
+      status: 403,
+      code: 'LINE_ACCOUNT_NOT_YOURS',
+    });
+    assert.equal((await api.post(api.a('/logout'))).status, 204);
   });
 
   test('a lost session keeps who connected it, so the console says whose phone to scan with', async () => {
-    await api.connect();
+    await api.post(api.a('/logout'));
+    const nid = await member('nid@example.com', 'editor');
+    await nid.post(api.a('/login'));
+    await connected(nid);
     await api.post(api.a('/check')); // let the check that follows the login finish first
     api.line.verifyError = new SessionError('revoked');
-    assert.equal((await (await api.post(api.a('/check'))).json()).state, 'expired');
-    assert.equal((await status()).connectedBy, 'owner@example.com');
+    const checked = await (await api.post(api.a('/check'))).json();
+    assert.equal(checked.state, 'expired');
+    assert.equal(statusOf(await (await api.get(api.a('/status'))).json()).connectedBy, 'nid@example.com');
+    assert.equal((await nid.post(api.a('/login'))).status, 200);
   });
 
   test('one QR at a time per team: a second account waits until the first is connected or cancelled', async () => {

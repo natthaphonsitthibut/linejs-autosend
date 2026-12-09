@@ -66,6 +66,13 @@ export class LineLoginBusy extends DomainError {
     super('LINE_LOGIN_BUSY', 'กำลังเชื่อมต่อบัญชี LINE อื่นของทีมนี้อยู่ โปรดรอให้เสร็จหรือยกเลิกก่อน');
   }
 }
+/** Someone else's connection (or QR): only they and the owner may end or replace it. */
+export class LineAccountNotYours extends DomainError {
+  readonly kind = 'forbidden';
+  constructor() {
+    super('LINE_ACCOUNT_NOT_YOURS', 'บัญชีนี้เชื่อมต่อโดยสมาชิกคนอื่น เฉพาะผู้เชื่อมต่อหรือเจ้าของทีมเท่านั้นที่เปลี่ยนได้');
+  }
+}
 export class InvalidLineAccount extends DomainError {
   readonly kind = 'bad_request';
   constructor(message: string) {

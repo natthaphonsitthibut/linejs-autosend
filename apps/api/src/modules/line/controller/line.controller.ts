@@ -17,12 +17,14 @@ import { ListSessionEventsService } from '#modules/line/service/list-session-eve
 import { RemoveLineAccountService } from '#modules/line/service/remove-line-account.service.js';
 import { RenameLineAccountService } from '#modules/line/service/rename-line-account.service.js';
 import { StartLineLoginService } from '#modules/line/service/start-line-login.service.js';
-import { userOf } from '#modules/workspace/controller/user-of.js';
+import { memberOf, userOf } from '#modules/workspace/controller/user-of.js';
 import { MinRole, type TeamRequest } from '#modules/workspace/controller/workspace.guard.js';
 
+const actorOf = (req: TeamRequest) => ({ ...memberOf(req), email: userOf(req).email });
+
 /**
- * A team's LINE accounts. Everyone in the team sees them and may check a session; the owner adds, renames, removes,
- * connects and disconnects them (the workspace guard checks the role).
+ * A team's LINE accounts. Everyone in the team sees them and may check a session; the owner adds, renames and
+ * removes them; editors connect them, and end or replace a connection when it is theirs (the services check that).
  */
 @Controller('api/w/:workspaceId/line/accounts')
 export class LineController {
@@ -68,13 +70,12 @@ export class LineController {
   ) {
     return this.getStatus.execute(team, id);
   }
-  @MinRole('owner') @HttpCode(200) @Post(':accountId/login') login(
+  @HttpCode(200) @Post(':accountId/login') login(
     @Param('workspaceId', ParseIntPipe) team: number,
     @Param('accountId', ParseIntPipe) id: number,
     @Req() req: TeamRequest,
   ) {
-    const { id: userId, email } = userOf(req);
-    return this.startLogin.execute(team, id, { userId, email });
+    return this.startLogin.execute(team, id, actorOf(req));
   }
   @Get(':accountId/login') loginState(
     @Param('workspaceId', ParseIntPipe) team: number,
@@ -82,17 +83,19 @@ export class LineController {
   ) {
     return this.getLogin.execute(team, id);
   }
-  @MinRole('owner') @HttpCode(204) @Post(':accountId/login/cancel') async cancel(
+  @HttpCode(204) @Post(':accountId/login/cancel') async cancel(
     @Param('workspaceId', ParseIntPipe) team: number,
     @Param('accountId', ParseIntPipe) id: number,
+    @Req() req: TeamRequest,
   ) {
-    await this.cancelLogin.execute(team, id);
+    await this.cancelLogin.execute(team, id, actorOf(req));
   }
-  @MinRole('owner') @HttpCode(204) @Post(':accountId/logout') async logout(
+  @HttpCode(204) @Post(':accountId/logout') async logout(
     @Param('workspaceId', ParseIntPipe) team: number,
     @Param('accountId', ParseIntPipe) id: number,
+    @Req() req: TeamRequest,
   ) {
-    await this.disconnect.execute(team, id);
+    await this.disconnect.execute(team, id, actorOf(req));
   }
   @Get(':accountId/groups') groups(
     @Param('workspaceId', ParseIntPipe) team: number,
