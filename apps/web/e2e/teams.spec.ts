@@ -25,6 +25,8 @@ test('the owner invites a member by link; they sign up with that e-mail, join an
   await expect(page.getByRole('list', { name: 'คำเชิญที่รอตอบรับ' })).toContainText(dao.email);
 
   await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+  // Logging out reloads the page: let it land before opening the link, or the reload would win.
+  await expect(page).toHaveURL(/\/login$/);
   await page.goto(link);
   await expect(page).toHaveURL(/\/login\?next=/);
   await page.getByRole('button', { name: 'สร้างบัญชี' }).click();
