@@ -9,9 +9,10 @@ export class AuthStore {
   readonly user = signal<Me | null | undefined>(undefined);
 
   constructor() {
-    // A session that ends while the console is open (expired, logged out elsewhere): back to the login page.
+    // A session that ends while the console is open (expired, logged out elsewhere): back to the login page. Not
+    // before the first answer: the route guards send a stranger to the login page (keeping ?next) themselves.
     onUnauthorized(() => {
-      if (this.user() === null) return;
+      if (!this.user()) return;
       this.user.set(null);
       void this.router.navigateByUrl('/login');
     });
