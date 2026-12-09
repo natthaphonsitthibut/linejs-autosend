@@ -402,6 +402,20 @@
     font-size: 0.875rem;
     color: var(--ink-2);
   }
+  .account-who {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .account-by {
+    max-width: 24ch;
+    overflow: hidden;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   .tabs {
     display: flex;

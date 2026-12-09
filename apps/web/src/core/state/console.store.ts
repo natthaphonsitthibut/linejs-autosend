@@ -16,6 +16,7 @@ import {
   type Settings,
 } from '@core/api/api.client';
 import { Toasts } from '@core/ui/toast';
+import { AuthStore } from '@core/state/auth.store';
 import { TeamStore } from '@core/state/team.store';
 
 export type Confirm = { kind: 'send' | 'remove' | 'resend' | 'check' | 'logout'; id: number } | null;
@@ -36,6 +37,7 @@ const sessionToast: Record<SessionState['state'], [string, 'ok' | 'info' | 'erro
 export class ConsoleStore implements OnDestroy {
   private readonly toasts = inject(Toasts);
   private readonly teams = inject(TeamStore);
+  private readonly auth = inject(AuthStore);
 
   readonly settings = signal<Settings | null>(null);
   /** The team's LINE accounts, each with its status (null until loaded). */
@@ -72,6 +74,14 @@ export class ConsoleStore implements OnDestroy {
 
   readonly loggedIn = computed(() => this.account()?.loggedIn === true);
   /** A saved session that LINE no longer accepts: rounds will fail until the owner reconnects. */
+  /** Editors connect an account nobody is connected to (only the owner creates the team's first); a connection is ended or replaced by its connector or the owner. */
+  readonly mayConnect = computed(() =>
+    this.accountId() === null ? this.teams.isOwner() : this.teams.canEdit(),
+  );
+  readonly handlesConnection = computed(() => {
+    const by = this.account()?.connectedBy ?? null;
+    return this.teams.isOwner() || (by !== null && by === this.auth.user()?.email);
+  });
   readonly expired = computed(() => this.loggedIn() && this.account()?.session.state === 'expired');
   /** "หลุดเมื่อ 12:10 น. · สาเหตุ: …" for the drop banner. */
   readonly dropNote = computed(() => {

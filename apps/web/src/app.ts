@@ -81,6 +81,8 @@ export class App implements OnInit {
   readonly loggedIn = this.store.loggedIn;
   readonly loggingIn = this.store.loggingIn;
   readonly expired = this.store.expired;
+  readonly mayConnect = this.store.mayConnect;
+  readonly handlesConnection = this.store.handlesConnection;
   readonly dropNote = this.store.dropNote;
   readonly checking = this.store.checking;
   readonly loadError = this.store.loadError;

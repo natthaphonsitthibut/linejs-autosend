@@ -62,11 +62,18 @@
             </button>
             }
           </span>
-          @if (a.loggedIn) { <strong>{{ a.displayName ?? 'เชื่อมต่อแล้ว' }}</strong> } @else {
+          @if (a.loggedIn) {
+          <span class="account-who"
+            ><strong>{{ a.displayName ?? 'เชื่อมต่อแล้ว' }}</strong
+            ><span class="account-by" [title]="'เชื่อมโดย ' + (a.connectedBy ?? 'ไม่ทราบ (เจ้าของทีมจัดการได้)')"
+              >· เชื่อมโดย {{ a.connectedBy ?? 'ไม่ทราบ' }}</span
+            ></span
+          >
+          } @else {
           <span class="account-none">ยังไม่ได้เชื่อมต่อ</span> }
         </div>
       </div>
-      @if (a.loggedIn) { @if (asking('logout', 0)) {
+      @if (a.loggedIn) { @if (handlesConnection()) { @if (asking('logout', 0)) {
       <div class="confirm" role="group" aria-label="ยืนยันการยกเลิกการเชื่อมต่อ">
         <span>รอบการส่งทั้งหมดจะหยุดส่งจนกว่าจะเชื่อมต่อใหม่</span>
         <button type="button" hlmBtn variant="destructive" size="sm" (click)="logout()">
@@ -78,7 +85,7 @@
       <button type="button" hlmBtn variant="ghost" size="sm" (click)="ask('logout', 0)">
         <ng-icon name="lucideLogOut" />ยกเลิกการเชื่อมต่อ
       </button>
-      } } @else if (!loggingIn()) {
+      } } } @else if (!loggingIn() && mayConnect()) {
       <button type="button" hlmBtn variant="line" size="sm" (click)="startLogin()">
         <ng-icon name="simpleLine" />เชื่อมต่อบัญชี LINE
       </button>
@@ -139,9 +146,13 @@
         <span class="muted">รอบการส่งจะไม่สามารถส่งได้จนกว่าจะเชื่อมต่อใหม่</span></span
       >
     </p>
+    @if (handlesConnection()) {
     <button type="button" hlmBtn variant="line" size="sm" (click)="startLogin()">
       <ng-icon name="simpleLine" />เชื่อมต่อใหม่
     </button>
+    } @else {
+    <p class="muted">ให้ {{ account()?.connectedBy ?? 'เจ้าของทีม' }} เชื่อมต่อใหม่ด้วยโทรศัพท์ของบัญชีนี้</p>
+    }
   </section>
   } @if (loggingIn() || login().step === 'failed') {
   <section hlmCard class="connect" aria-labelledby="connect-title">
@@ -209,6 +220,10 @@
       } @else {
       <p class="lead">สแกนคิวอาร์โค้ดด้วยแอปพลิเคชัน LINE บนโทรศัพท์มือถือ</p>
       <p class="muted">เปิด LINE แล้วแตะไอคอนสแกนที่ช่องค้นหา เมื่อสแกนแล้ว ระบบจะแสดงรหัส PIN ที่หน้านี้</p>
+      <p hlmAlert variant="warning" class="connect-warning">
+        ทีมจะส่งข้อความในนามบัญชี LINE ที่สแกน และเห็นรายชื่อกลุ่มทั้งหมดของบัญชีนั้น แนะนำให้ใช้บัญชีที่มีไว้สำหรับงานนี้โดยเฉพาะ
+        ไม่ใช่บัญชีส่วนตัว
+      </p>
       }
     </div>
     }
