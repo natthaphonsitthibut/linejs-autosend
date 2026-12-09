@@ -11,8 +11,10 @@ import {
   readLoginOutput,
 } from '../dist/modules/line/gateway/linejs-cli.gateway.js';
 import { isLocal } from '../dist/shared/http/local-only.guard.js';
-import { SendUnconfirmed, SessionError } from '../dist/modules/line/model/line.errors.js';
+import { SendUnconfirmed } from '../dist/modules/line/model/line.errors.js';
 import { BeforeSendError, group } from './support.mjs';
+
+// Behaviour shared with the SDK adapter is in line-contract.test.mjs; this file keeps what only the CLI does.
 
 function cli(answers) {
   const calls = [];
@@ -131,74 +133,9 @@ test('a cancelled or failed login reports failure', async () => {
   assert.equal(g.loginState().step, 'idle');
 });
 
-test('groups lists only group chats, sorted by name', async () => {
-  const g = new LinejsGateway(
-    cli({
-      'chats list': {
-        chats: [
-          { mid: group(2), name: 'ข' },
-          { mid: 'u' + '1'.repeat(32), name: 'friend' },
-          { mid: group(1), name: 'ก' },
-          { mid: 'r123', name: 'room' },
-        ],
-      },
-    }).invoke,
-    fakeChild,
-  );
-  assert.deepEqual(await g.groups(), [
-    { id: group(1), name: 'ก' },
-    { id: group(2), name: 'ข' },
-  ]);
-});
-
 /** What execFile rejects with when the CLI exits non-zero: its stderr travels on the error. */
-const exited = (stderr) => Object.assign(new Error('Command failed: line auth status --verify'), { stderr });
+const exited = (stderr) => Object.assign(new Error('Command failed: line chats send'), { stderr });
 const errorLine = (code, message) => JSON.stringify({ error: { code, message } }) + '\n';
-
-test('verify tells why the session does not work (logged out, revoked, network, unknown)', async () => {
-  const cases = [
-    [{ authenticated: true, verified: true }, null],
-    [exited(errorLine('AUTH_FAILED', 'Request failed: NOT_AUTHORIZED_DEVICE (code 10051)')), 'logged-out'],
-    [{ authenticated: false }, 'logged-out'],
-    [exited(errorLine('AUTH_FAILED', 'Request internal failed: status=403 method=getProfile')), 'revoked'],
-    [exited(errorLine('REQUEST_FAILED', 'status=401 method=getProfile')), 'revoked'],
-    [exited(errorLine('NETWORK', 'connect ETIMEDOUT 147.92.1.1:443')), 'network'],
-    [exited(errorLine('NETWORK', 'getaddrinfo ENOTFOUND gf.line.naver.jp')), 'network'],
-    [exited(errorLine('REQUEST_FAILED', 'fetch failed')), 'network'],
-    [Object.assign(new Error('Command failed'), { killed: true, signal: 'SIGKILL', stderr: '' }), 'network'],
-    [new SyntaxError('Unexpected end of JSON input'), 'unknown'],
-    [{ authenticated: true, verified: false }, 'unknown'],
-    [exited('something odd'), 'unknown'],
-  ];
-  for (const [answer, kind] of cases) {
-    const g = new LinejsGateway(cli({ 'auth status': answer }).invoke, fakeChild);
-    if (kind === null) await g.verify();
-    else
-      await assert.rejects(
-        g.verify(),
-        (e) => e instanceof SessionError && e instanceof BeforeSendError && e.kind === kind,
-        `${kind}: ${answer instanceof Error ? (answer.stderr ?? answer.message) : JSON.stringify(answer)}`,
-      );
-  }
-});
-
-test('the reason kept from a failed check has no URL or token in it', async () => {
-  const g = new LinejsGateway(
-    cli({
-      'auth status': exited(
-        errorLine(
-          'AUTH_FAILED',
-          'NOT_AUTHORIZED_DEVICE at https://gf.line.naver.jp/S4?t=x token ' + 'B'.repeat(40),
-        ),
-      ),
-    }).invoke,
-    fakeChild,
-  );
-  await assert.rejects(
-    g.verify(),
-    (e) => e.detail === 'AUTH_FAILED: NOT_AUTHORIZED_DEVICE at [url] token […]',
-  );
-});
 
 test('send passes the text as one --text= argument and checks the receipt', async () => {
   const c = cli({ 'chats send': (args) => ({ ok: true, message: { id: 'm1', to: args[2] } }) });
@@ -256,21 +193,6 @@ test('a send that may have gone out says why it is unconfirmed, with nothing sec
   }
 });
 
-test('CLI calls run one at a time', async () => {
-  let running = 0,
-    peak = 0;
-  const invoke = async () => {
-    running++;
-    peak = Math.max(peak, running);
-    await tick();
-    running--;
-    return { ok: true, message: { id: 'x', to: group(1) } };
-  };
-  const g = new LinejsGateway(invoke, fakeChild);
-  await Promise.all([g.send(group(1), 'a'), g.send(group(1), 'b'), g.send(group(1), 'c')]);
-  assert.equal(peak, 1);
-});
-
 test('the API answers only this machine', () => {
   const req = (addr, host, origin) => ({
     socket: { remoteAddress: addr },
@@ -302,12 +224,4 @@ test('account carries the LINE profile picture only — never phone or e-mail �
   });
   await g.account();
   assert.equal(c.calls.filter((x) => x[0] === 'profile').length, 1);
-});
-
-test('a picture path that is not a plain path is ignored', async () => {
-  const c = cli({
-    'auth status': { authenticated: true, displayName: 'Owner', mid: 'u1' },
-    'profile get': { picturePath: '//evil.example/x' },
-  });
-  assert.equal((await new LinejsGateway(c.invoke, fakeChild).account()).pictureUrl, null);
 });

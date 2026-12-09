@@ -33,6 +33,8 @@ Then, in the console:
 
 To try the console without LINE, set `LINE_FAKE=1` in `.env`. Login, groups and sends are then simulated.
 
+LINE is reached through [LINEJS](https://github.com/evex-dev/linejs) inside the server (`LINE_DRIVER=sdk`, the default). `LINE_DRIVER=cli` falls back to one LINEJS CLI process per call. Both read and write the same session file (`runtime/line-session.json`), so switching needs no new login.
+
 ## Messages
 
 Placeholders are filled when the message is sent:
@@ -61,7 +63,7 @@ A newly added group starts with a case-notice template, which you can edit.
   | `failed`  | stopped before the send command ran                                 | yes, on the next attempt or with "ส่งอีกครั้ง" |
   | `unknown` | the send may have reached LINE (timeout, unreadable receipt, crash) | only by hand, after checking the group     |
 
-- **Pacing.** LINEJS CLI calls run one at a time, with a 1.2 s gap between groups.
+- **Pacing.** Calls to LINE run one at a time, with a 1.2 s gap between groups.
 - **Local-only API.** The server listens on `127.0.0.1` only. The API also refuses requests whose Host or Origin is not this machine, so other websites cannot use your LINE account through it.
 
 ## Checks

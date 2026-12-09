@@ -7,6 +7,7 @@ const env = z.object({
   PORT: z.coerce.number().int().min(0).max(65535).default(4314),
   WEB_DIR: z.string().optional(),
   DATA_DIR: z.string().default('runtime'),
+  LINE_DRIVER: z.enum(['sdk', 'cli']).default('sdk'),
   LINE_FAKE: z.string().optional(),
   LINE_FAKE_STEP_MS: z.coerce.number().int().positive().default(1500),
   HOME: z.string().optional(),
@@ -20,6 +21,8 @@ export class AppConfig {
     readonly port: number,
     readonly webDir: string,
     readonly dataDir: string,
+    /** How LINE is reached: the LINEJS SDK inside this server (sdk), or one CLI process per call (cli, fallback). */
+    readonly lineDriver: 'sdk' | 'cli',
     /** LINE_FAKE=1: no LINE at all (fake login, groups and sends), for demos and the journeys. */
     readonly lineFake: boolean,
     readonly lineFakeStepMs: number,
@@ -39,6 +42,7 @@ export class AppConfig {
       e.PORT,
       resolve(e.WEB_DIR ?? resolve(import.meta.dirname, '../../../../web/dist/browser')),
       resolve(e.DATA_DIR),
+      e.LINE_DRIVER,
       e.LINE_FAKE === '1',
       e.LINE_FAKE_STEP_MS,
       { HOME: e.HOME, PATH: e.PATH },

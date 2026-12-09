@@ -35,3 +35,9 @@ test('a missing or broken value stops startup and names the variable', () => {
   assert.throws(() => AppConfig.fromEnv({ DATABASE_URL: url, PORT: '70000' }), /PORT/);
   assert.throws(() => AppConfig.fromEnv({ DATABASE_URL: url, LINE_FAKE_STEP_MS: '0' }), /LINE_FAKE_STEP_MS/);
 });
+
+test('LINE_DRIVER picks how LINE is reached: the in-process SDK by default, the CLI to fall back', () => {
+  assert.equal(AppConfig.fromEnv({ DATABASE_URL: url }).lineDriver, 'sdk');
+  assert.equal(AppConfig.fromEnv({ DATABASE_URL: url, LINE_DRIVER: 'cli' }).lineDriver, 'cli');
+  assert.throws(() => AppConfig.fromEnv({ DATABASE_URL: url, LINE_DRIVER: 'http' }), /LINE_DRIVER/);
+});

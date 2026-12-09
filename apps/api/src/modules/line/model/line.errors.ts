@@ -29,6 +29,9 @@ export class SendUnconfirmed extends Error {
   }
 }
 
+/** A call to LINE ran past its deadline (it may still finish at LINE). */
+export class LineCallTimeout extends Error {}
+
 /** LINE could not list the groups (not connected, session expired or LINE unreachable). */
 export class GroupsUnavailable extends DomainError {
   readonly kind = 'unavailable';
