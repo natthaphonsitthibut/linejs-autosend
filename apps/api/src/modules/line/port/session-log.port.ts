@@ -1,9 +1,9 @@
 import type { NewSessionEvent, SessionEvent } from '#modules/line/model/session.js';
 
-/** The log of LINE connections, drops and disconnections (append-only). */
+/** The log of each LINE account's connections, drops and disconnections (append-only). */
 export abstract class SessionLog {
-  abstract append(event: NewSessionEvent): Promise<SessionEvent>;
-  abstract latest(): Promise<SessionEvent | null>;
+  abstract append(accountId: number, event: NewSessionEvent): Promise<SessionEvent>;
+  abstract latest(accountId: number): Promise<SessionEvent | null>;
   /** Newest first. */
-  abstract recent(limit: number): Promise<SessionEvent[]>;
+  abstract recent(accountId: number, limit: number): Promise<SessionEvent[]>;
 }

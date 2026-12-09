@@ -56,7 +56,7 @@ describe(
 function contract() {
   /** Posts a webhook the way LINE does: the raw body, signed. */
   const deliver = (body, signature = sign(body)) =>
-    fetch(api.base + '/api/oa/webhook', {
+    fetch(api.base + `/api/oa/${api.channel}/webhook`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-line-signature': signature },
       body,
@@ -86,7 +86,7 @@ function contract() {
       assert.equal(res.status, 401);
       assert.equal((await res.json()).error.code, 'OA_SIGNATURE_INVALID');
     }
-    const unsigned = await fetch(api.base + '/api/oa/webhook', {
+    const unsigned = await fetch(api.base + `/api/oa/${api.channel}/webhook`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body,
@@ -171,7 +171,7 @@ function contract() {
 
   test('the webhook answers callers outside this machine; the list does not', async () => {
     const body = hook([]);
-    const res = await fetch(api.base + '/api/oa/webhook', {
+    const res = await fetch(api.base + `/api/oa/${api.channel}/webhook`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -188,11 +188,11 @@ function contract() {
   });
 }
 
-test('without a channel secret the OA is off: the webhook is not found', async () => {
+test('a team without an OA has no webhook: an unknown channel is not found', async () => {
   const off = await startApi();
   try {
     const body = hook([]);
-    const res = await fetch(off.base + '/api/oa/webhook', {
+    const res = await fetch(off.base + '/api/oa/1/webhook', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-line-signature': sign(body) },
       body,
@@ -212,19 +212,19 @@ test('the Messaging API gateway: reply and member name over HTTPS, refusals by s
     return answers.shift();
   };
   const json = (status, body) => new Response(JSON.stringify(body), { status });
-  const g = new OaMessagingGateway('tok', fetchLine);
+  const g = new OaMessagingGateway(fetchLine);
   answers.push(json(200, {}));
-  await g.reply('r1', [{ type: 'text', text: 'hi' }]);
+  await g.reply('tok', 'r1', [{ type: 'text', text: 'hi' }]);
   assert.equal(calls[0].url, 'https://api.line.me/v2/bot/message/reply');
   assert.equal(calls[0].method, 'POST');
   assert.equal(calls[0].headers.authorization, 'Bearer tok');
   assert.deepEqual(JSON.parse(calls[0].body), { replyToken: 'r1', messages: [{ type: 'text', text: 'hi' }] });
   assert.ok(calls[0].signal instanceof AbortSignal);
   answers.push(json(400, { message: 'Invalid reply token r1' }));
-  await assert.rejects(g.reply('r1', []), (e) => e.status === 400 && !e.message.includes('r1'));
+  await assert.rejects(g.reply('tok', 'r1', []), (e) => e.status === 400 && !e.message.includes('r1'));
   answers.push(json(200, { displayName: 'สมชาย', pictureUrl: 'https://x', userId: 'U1' }));
-  assert.equal(await g.memberName('C1', 'U1'), 'สมชาย');
+  assert.equal(await g.memberName('tok', 'C1', 'U1'), 'สมชาย');
   assert.equal(calls.at(-1).url, 'https://api.line.me/v2/bot/group/C1/member/U1');
   answers.push(json(404, {}));
-  await assert.rejects(g.memberName('C1', 'U2'), (e) => e.status === 404);
+  await assert.rejects(g.memberName('tok', 'C1', 'U2'), (e) => e.status === 404);
 });

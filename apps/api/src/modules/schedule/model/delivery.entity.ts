@@ -11,6 +11,9 @@ export class DeliveryEntity {
   @Column({ name: 'workspace_id', type: 'bigint', nullable: true })
   workspaceId!: string | null;
 
+  @Column({ name: 'line_account_id', type: 'bigint', nullable: true })
+  lineAccountId!: string | null;
+
   @Column({ name: 'run_key', type: 'text' })
   runKey!: string;
 

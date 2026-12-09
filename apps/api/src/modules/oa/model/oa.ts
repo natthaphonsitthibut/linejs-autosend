@@ -9,8 +9,32 @@ export interface Acknowledgement {
   displayName: string;
   at: string;
 }
-/** `workspaceId` null: the team the single OA feeds (the oldest team not in the bin) — until each team has its own OA. */
-export type NewAcknowledgement = Omit<Acknowledgement, 'id'> & { workspaceId: number | null };
+/** Recorded in the team whose OA received the press. */
+export type NewAcknowledgement = Omit<Acknowledgement, 'id'> & { workspaceId: number };
+
+/** A team's LINE OA: the secret LINE signs its webhooks with, and the token its replies use (optional). */
+export interface OaChannel {
+  id: number;
+  workspaceId: number;
+  name: string;
+  channelSecret: string;
+  accessToken: string | null;
+}
+/** What the console sees of it: never the secret or the token. */
+export interface OaChannelView {
+  id: number;
+  name: string;
+  hasAccessToken: boolean;
+  webhookPath: string;
+}
+export const oaNameMax = 80;
+export const webhookPath = (channelId: number) => `/api/oa/${channelId}/webhook`;
+export const toChannelView = (c: OaChannel): OaChannelView => ({
+  id: c.id,
+  name: c.name,
+  hasAccessToken: c.accessToken !== null,
+  webhookPath: webhookPath(c.id),
+});
 
 /** A Messaging API message this module replies with. */
 export type OaMessage = { type: 'text'; text: string } | { type: 'flex'; altText: string; contents: object };

@@ -11,6 +11,7 @@ const toDelivery = (r: DeliveryEntity): Delivery => ({
   trigger: r.trigger,
   groupId: r.groupId,
   groupName: r.groupName,
+  lineAccountId: r.lineAccountId === null ? null : Number(r.lineAccountId),
   body: r.body,
   status: r.status,
   receipt: r.receipt,
@@ -30,13 +31,25 @@ export class TypeOrmDeliveryJournal extends DeliveryJournal {
     // Raw SQL: TypeORM's upsert cannot express "update only when the earlier attempt failed".
     const rows: unknown[] = await this.db.query(
       `INSERT INTO deliveries
-         (run_key, schedule_id, schedule_name, trigger, group_id, group_name, body, status, workspace_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'sending', $8)
+         (run_key, schedule_id, schedule_name, trigger, group_id, group_name, body, status, workspace_id,
+          line_account_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'sending', $8, $9)
        ON CONFLICT (run_key, group_id) DO UPDATE
-         SET status = 'sending', body = EXCLUDED.body, note = NULL, checked_at = NULL, updated_at = now()
+         SET status = 'sending', body = EXCLUDED.body, line_account_id = EXCLUDED.line_account_id, note = NULL,
+             checked_at = NULL, updated_at = now()
          WHERE deliveries.status = 'failed'
        RETURNING id`,
-      [c.runKey, c.scheduleId, c.scheduleName, c.trigger, c.groupId, c.groupName, c.body, c.workspaceId],
+      [
+        c.runKey,
+        c.scheduleId,
+        c.scheduleName,
+        c.trigger,
+        c.groupId,
+        c.groupName,
+        c.body,
+        c.workspaceId,
+        c.lineAccountId,
+      ],
     );
     return rows.length === 1;
   }

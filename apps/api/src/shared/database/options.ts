@@ -1,6 +1,8 @@
 import type { DataSourceOptions } from 'typeorm';
 import { UserEntity, UserSessionEntity } from '#modules/auth/model/user.entity.js';
+import { LineAccountEntity } from '#modules/line/model/line-account.entity.js';
 import { SessionEventEntity } from '#modules/line/model/session-event.entity.js';
+import { OaChannelEntity } from '#modules/oa/model/oa-channel.entity.js';
 import { AcknowledgementEntity } from '#modules/oa/model/acknowledgement.entity.js';
 import { DeliveryEntity } from '#modules/schedule/model/delivery.entity.js';
 import { ScheduleEntity, ScheduleTargetEntity } from '#modules/schedule/model/schedule.entity.js';
@@ -16,6 +18,7 @@ import { CreateCaseAcknowledgements1797200000000 } from './migrations/1797200000
 import { AddScheduleKind1797300000000 } from './migrations/1797300000000-add-schedule-kind.js';
 import { CreateUsers1797400000000 } from './migrations/1797400000000-create-users.js';
 import { CreateWorkspaces1797500000000 } from './migrations/1797500000000-create-workspaces.js';
+import { CreateLineAccounts1797600000000 } from './migrations/1797600000000-create-line-accounts.js';
 
 export const entities = [
   ScheduleEntity,
@@ -28,6 +31,8 @@ export const entities = [
   WorkspaceEntity,
   WorkspaceMemberEntity,
   WorkspaceInvitationEntity,
+  LineAccountEntity,
+  OaChannelEntity,
 ];
 export const migrations = [
   CreateSchedules1796900000000,
@@ -37,6 +42,7 @@ export const migrations = [
   AddScheduleKind1797300000000,
   CreateUsers1797400000000,
   CreateWorkspaces1797500000000,
+  CreateLineAccounts1797600000000,
 ];
 
 /** Migrations run on start so the owner never has to type a command; synchronize stays off. */

@@ -96,6 +96,60 @@
     </table>
   </section>
 
+  <section hlmCard class="grid gap-4 p-5" aria-labelledby="accounts-title">
+    <h2 id="accounts-title" class="text-lg font-semibold">บัญชี LINE ของทีม</h2>
+    <p class="muted text-sm">รอบการส่งเลือกได้ว่าจะส่งด้วยบัญชีไหน (ไม่เลือก = บัญชีแรก) · เชื่อมต่อบัญชีได้จากแถบด้านบน</p>
+    <ul class="divide-y divide-border" aria-label="บัญชี LINE ของทีม">
+      @for (a of accounts() ?? []; track a.id) {
+      <li class="flex flex-wrap items-center justify-between gap-3 py-2">
+        <span
+          ><strong>{{ a.name }}</strong> ·
+          <span class="muted"
+            >{{ a.loggedIn ? 'เชื่อมต่อแล้ว: ' + (a.displayName ?? '') : 'ยังไม่ได้เชื่อมต่อ' }}</span
+          ></span
+        >
+        @if (store.isOwner()) { @if (asking('account', a.id)) {
+        <span class="flex flex-wrap gap-2" role="group" aria-label="ยืนยันการลบบัญชี">
+          <button type="button" hlmBtn variant="destructive" size="sm" (click)="removeAccount(a)">
+            ลบบัญชี
+          </button>
+          <button type="button" hlmBtn variant="ghost" size="sm" (click)="ask.set(null)">ยกเลิก</button>
+        </span>
+        } @else {
+        <button
+          type="button"
+          hlmBtn
+          variant="ghost-destructive"
+          size="sm"
+          [attr.aria-label]="'ลบบัญชี ' + a.name"
+          (click)="ask.set({ kind: 'account', id: a.id })"
+        >
+          ลบ
+        </button>
+        } }
+      </li>
+      } @empty {
+      <li class="muted py-2">ยังไม่มีบัญชี LINE</li>
+      }
+    </ul>
+    @if (store.isOwner()) {
+    <form class="flex flex-wrap items-end gap-3" (submit)="$event.preventDefault(); addAccount()">
+      <div class="field min-w-64 flex-1">
+        <label hlmLabel for="account-name">ชื่อบัญชีใหม่ (ไม่ระบุก็ได้)</label>
+        <input
+          hlmInput
+          id="account-name"
+          name="accountName"
+          maxlength="80"
+          [value]="accountName()"
+          (input)="accountName.set($any($event.target).value)"
+        />
+      </div>
+      <button type="submit" hlmBtn>เพิ่มบัญชี LINE</button>
+    </form>
+    }
+  </section>
+
   @if (store.isOwner()) {
   <section hlmCard class="grid gap-4 p-5" aria-labelledby="invite-title">
     <h2 id="invite-title" class="text-lg font-semibold">เชิญสมาชิก</h2>
@@ -159,6 +213,83 @@
       }
     </ul>
     }
+  </section>
+
+  <section hlmCard class="grid gap-4 p-5" aria-labelledby="oa-title">
+    <h2 id="oa-title" class="text-lg font-semibold">LINE OA ของทีม</h2>
+    <p class="muted text-sm">
+      ตอบข้อความ "แจ้งเคส &lt;เลขที่&gt;" ด้วยการ์ดปุ่มรับทราบ · ใช้ Channel secret และ Channel access token จาก LINE
+      Developers (เก็บแบบเข้ารหัส ไม่แสดงกลับ)
+    </p>
+    @if (oa(); as c) {
+    <div class="grid gap-2">
+      <span class="text-sm">URL webhook สำหรับ LINE Developers</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          hlmInput
+          readonly
+          class="min-w-64 flex-1 font-mono text-xs"
+          aria-label="URL webhook"
+          [value]="oaWebhook()"
+        />
+        <button type="button" hlmBtn size="sm" (click)="copyWebhook()">คัดลอก URL</button>
+      </div>
+      @if (!c.hasAccessToken) {
+      <p hlmAlert variant="warning">ยังไม่มี Channel access token: ระบบบันทึกการรับทราบได้แต่ตอบกลับในกลุ่มไม่ได้</p>
+      }
+    </div>
+    }
+    <form class="grid gap-3" (submit)="$event.preventDefault(); saveOa()">
+      <div class="field">
+        <label hlmLabel for="oa-name">ชื่อ OA</label>
+        <input
+          hlmInput
+          id="oa-name"
+          name="oaName"
+          maxlength="80"
+          required
+          [value]="oaName()"
+          (input)="oaName.set($any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label hlmLabel for="oa-secret">Channel secret{{ oa() ? ' (เว้นว่าง = ใช้ค่าเดิม)' : '' }}</label>
+        <input
+          hlmInput
+          id="oa-secret"
+          name="oaSecret"
+          type="password"
+          autocomplete="off"
+          [value]="oaSecret()"
+          (input)="oaSecret.set($any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label hlmLabel for="oa-token"
+          >Channel access token (ไม่ระบุก็ได้{{ oa() ? ' · เว้นว่าง = ใช้ค่าเดิม' : '' }})</label
+        >
+        <input
+          hlmInput
+          id="oa-token"
+          name="oaToken"
+          type="password"
+          autocomplete="off"
+          [value]="oaToken()"
+          (input)="oaToken.set($any($event.target).value)"
+        />
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" hlmBtn variant="default">บันทึก LINE OA</button>
+        @if (oa(); as c) { @if (asking('oa', c.id)) {
+        <button type="button" hlmBtn variant="destructive" (click)="removeOa()">ยืนยันลบ LINE OA</button>
+        <button type="button" hlmBtn variant="ghost" (click)="ask.set(null)">ยกเลิก</button>
+        } @else {
+        <button type="button" hlmBtn variant="ghost-destructive" (click)="ask.set({ kind: 'oa', id: c.id })">
+          ลบ LINE OA
+        </button>
+        } }
+      </div>
+    </form>
   </section>
 
   <section hlmCard class="grid gap-3 p-5" aria-labelledby="danger-title">

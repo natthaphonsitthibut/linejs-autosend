@@ -1,18 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { LineGateway } from '#modules/line/port/line-gateway.port.js';
-import { SessionMonitor } from '#modules/line/service/session-monitor.service.js';
+import { AccountRegistry } from './account-registry.service.js';
 
-/** Logs the owner's LINE account out of this machine; recorded as "disconnected" when one was connected. */
+/** Logs one account out of this machine; recorded as "disconnected" when it was connected. */
 @Injectable()
 export class DisconnectLineService {
-  constructor(
-    private readonly line: LineGateway,
-    private readonly session: SessionMonitor,
-  ) {}
-  async execute() {
-    const wasConnected = (await this.line.account()).loggedIn;
-    await this.line.logout();
-    if (wasConnected) await this.session.disconnected();
-    await this.session.check();
+  constructor(private readonly registry: AccountRegistry) {}
+  async execute(workspaceId: number, accountId: number) {
+    const account = await this.registry.of(workspaceId, accountId);
+    const line = this.registry.line(account);
+    const session = this.registry.monitor(account);
+    const wasConnected = (await line.account()).loggedIn;
+    await line.logout();
+    if (wasConnected) await session.disconnected();
+    await session.check();
   }
 }

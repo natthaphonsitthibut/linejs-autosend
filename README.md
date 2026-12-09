@@ -28,13 +28,15 @@ Migrations run on start. To run them by hand: `pnpm migration:run` or `pnpm migr
 Then, in the console:
 
 0. **Create an account and a team.** Rounds, history and acknowledgements belong to a team; you can invite others to it (see Teams below).
-1. **Connect LINE** ("เชื่อมต่อบัญชี LINE"). Scan the QR with the LINE app on your phone, then type the PIN the page shows. The QR and PIN expire after 3 minutes; the page counts down. The session is saved to `apps/api/runtime/line-session.json` with `0600` permissions and is never committed.
+1. **Connect LINE** ("เชื่อมต่อบัญชี LINE"). The first time, this creates the team's first LINE account. Scan the QR with the LINE app on your phone, then type the PIN the page shows. The QR and PIN expire after 3 minutes; the page counts down. Each account's session is saved to `apps/api/runtime/line-accounts/<id>/line-session.json` (folder `0700`, file `0600`) and is never committed. A session saved by an older version (`runtime/line-session.json`) moves to the oldest team's first account, so no new scan is needed.
 2. **Add a round.** Give it a name, a time (Bangkok), the days it runs (every week on chosen weekdays, or once on a date picked in the calendar), and its groups. Each group gets its own message.
 3. **Test it.** Use "ส่งทดสอบ" on a group in the editor, or "ส่งทันที" on a round. Each asks for confirmation first.
 
 To try the console without LINE, set `LINE_FAKE=1` in `.env`. Login, groups and sends are then simulated.
 
-LINE is reached through [LINEJS](https://github.com/evex-dev/linejs) inside the server (`LINE_DRIVER=sdk`, the default). `LINE_DRIVER=cli` falls back to one LINEJS CLI process per call. Both read and write the same session file (`runtime/line-session.json`), so switching needs no new login.
+LINE is reached through [LINEJS](https://github.com/evex-dev/linejs) inside the server (`LINE_DRIVER=sdk`, the default). `LINE_DRIVER=cli` falls back to one LINEJS CLI process per call. Both read and write the same per-account session file, so switching needs no new login.
+
+A team can have up to `LINE_ACCOUNTS_PER_WORKSPACE` (3) LINE accounts, added on the ทีม page. The header shows one of them (switch when there are several); each round picks the account it sends from (none picked = the team's first). Only the owner adds, removes, connects and disconnects accounts; one QR at a time per team. An account a round still uses cannot be removed.
 
 ## Messages
 
@@ -64,10 +66,10 @@ A newly added group starts with a case-notice template, which you can edit.
   | `failed`  | stopped before the send command ran                                 | yes, on the next attempt or with "ส่งอีกครั้ง" |
   | `unknown` | the send may have reached LINE (timeout, unreadable receipt, crash) | only by hand, after checking the group     |
 
-- **Pacing.** Calls to LINE run one at a time, with a 1.2 s gap between groups.
-- **Case acknowledgements (LINE OA).** With `LINE_OA_CHANNEL_SECRET` set, `POST /api/oa/webhook` takes LINE's webhook (the only route open to other machines; it must carry LINE's signature). A group message `แจ้งเคส <number>` gets a Flex card with a "รับทราบ" button; each press is recorded once per person per case and confirmed in the group. The console lists them under การรับทราบ. Replies use `LINE_OA_ACCESS_TOKEN` (reply messages do not use the push quota).
+- **Pacing.** Calls to one LINE account run one at a time, with at least 1.2 s between two sends from it, even when two rounds overlap. Accounts never share their pace to go faster.
+- **Case acknowledgements (LINE OA).** Each team can set up one LINE OA on the ทีม page (owner): its channel secret and, for replies, its channel access token, stored sealed with AES-256-GCM under `APP_SECRET_KEY` and never shown again. Its webhook is `POST /api/oa/<id>/webhook` (the only route open to other machines; it must carry that channel's signature). A group message `แจ้งเคส <number>` gets a Flex card with a "รับทราบ" button; each press is recorded once per person per case in that team and confirmed in the group. The console lists them under การรับทราบ. Reply messages do not use the push quota.
 - **Login.** The console asks for an e-mail and password (the first visit creates the account). Passwords are stored as scrypt hashes; the session cookie is HttpOnly and SameSite=Lax, lasts 30 days, and only its SHA-256 is kept in the database. Every API route needs a session except signing up, logging in and the OA webhook.
-- **Teams.** Everything a round touches lives in a team, under `/api/w/<team>/…`. Roles: owner (members, invitations, name, transfer, delete), editor (rounds and sends), viewer (reads only). Someone outside the team, or a deleted team, gets 404; a weaker role gets 403. The owner invites by e-mail and role and passes on the link (valid 7 days, only its hash is stored); the invited person must log in with that e-mail. Limits (environment): own at most `WORKSPACE_MAX_OWNED` (2) teams, belong to at most `WORKSPACE_MAX_JOINED` (5), at most `WORKSPACE_MAX_MEMBERS` (5) people per team, pending invitations included. Deleting a team stops its rounds at once and hides it; the owner can restore it for 30 days, after which a daily job removes it with all its data. Data saved before teams existed moved into a first team for the first user.
+- **Teams.** Everything a round touches lives in a team, under `/api/w/<team>/…`. Roles: owner (members, invitations, name, transfer, delete), editor (rounds and sends), viewer (reads only). Someone outside the team, or a deleted team, gets 404; a weaker role gets 403. The owner invites by e-mail and role and passes on the link (valid 7 days, only its hash is stored); the invited person must log in with that e-mail. Limits (environment): own at most `WORKSPACE_MAX_OWNED` (2) teams, belong to at most `WORKSPACE_MAX_JOINED` (5), at most `WORKSPACE_MAX_MEMBERS` (5) people per team, pending invitations included. Deleting a team stops its rounds at once, logs its LINE accounts out (their session files are deleted) and hides it; the owner can restore it for 30 days, after which a daily job removes it with all its data. Data saved before teams existed moved into a first team for the first user.
 - **Local-only API.** The server listens on `127.0.0.1` only. The API also refuses requests whose Host or Origin is not this machine, so other websites cannot use your LINE account through it.
 
 ## Checks
@@ -90,4 +92,4 @@ The console listens to `GET /api/w/<team>/events` (server-sent events). The serv
 ## Notes
 
 - LINEJS is an unofficial client for a personal LINE account. Automated sending can get the account limited by LINE, so use an account you are prepared to risk.
-- Planned: a LINE Official Account webhook. LINEJS would post a short `แจ้งเคส {เลขที่}` line, and the OA would reply with a Flex card listing the cases and a "รับทราบ" button. Replies are free, and each acknowledgement would be stored against its ticket.
+- A LINE group's id in the Messaging API (`C…`) may not match LINEJS's chat id (`c…`); the acknowledgements page matches group names case-insensitively and otherwise shows a short id.

@@ -18,7 +18,7 @@ before(async () => {
   db = new DataSource({ ...databaseOptions(url), migrationsRun: false });
   await db.initialize();
   await db.query(
-    'DROP TABLE IF EXISTS workspace_invitations, workspace_members, workspaces, user_sessions, users, case_acknowledgements, session_events, deliveries, schedule_targets, schedules, migrations CASCADE',
+    'DROP TABLE IF EXISTS line_oa_channels, line_accounts, workspace_invitations, workspace_members, workspaces, user_sessions, users, case_acknowledgements, session_events, deliveries, schedule_targets, schedules, migrations CASCADE',
   );
   await db.runMigrations();
 });
@@ -27,8 +27,9 @@ beforeEach(async () => {
   await db.query(
     'TRUNCATE deliveries, schedule_targets, schedules, session_events, workspaces RESTART IDENTITY CASCADE',
   );
-  // Team 1, which every round and delivery here belongs to.
+  // Team 1 and its LINE account 1, which every round, delivery and session event here belongs to.
   await db.query(`INSERT INTO workspaces (name) VALUES ('ทีมทดสอบ')`);
+  await db.query(`INSERT INTO line_accounts (workspace_id, name) VALUES (1, 'บัญชี LINE 1')`);
 });
 after(async () => {
   if (db) await db.destroy();
@@ -149,15 +150,15 @@ const logs = [
 for (const [name, make, options] of logs) {
   test(`session log (${name}): appends, reads the latest and the newest first`, options, async () => {
     const log = make();
-    assert.equal(await log.latest(), null);
-    assert.deepEqual(await log.recent(5), []);
-    const a = await log.append({
+    assert.equal(await log.latest(1), null);
+    assert.deepEqual(await log.recent(1, 5), []);
+    const a = await log.append(1, {
       kind: 'connected',
       reasonKind: null,
       detail: null,
       at: '2026-12-08T02:00:00.000Z',
     });
-    const b = await log.append({
+    const b = await log.append(1, {
       kind: 'lost',
       reasonKind: 'logged-out',
       detail: 'NOT_AUTHORIZED_DEVICE',
@@ -171,9 +172,9 @@ for (const [name, make, options] of logs) {
       at: '2026-12-08T02:00:00.000Z',
     });
     assert.ok(b.id > a.id);
-    assert.deepEqual(await log.latest(), b);
-    assert.deepEqual(await log.recent(5), [b, a]);
-    assert.deepEqual(await log.recent(1), [b]);
+    assert.deepEqual(await log.latest(1), b);
+    assert.deepEqual(await log.recent(1, 5), [b, a]);
+    assert.deepEqual(await log.recent(1, 1), [b]);
   });
 }
 

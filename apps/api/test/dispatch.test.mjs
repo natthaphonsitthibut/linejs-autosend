@@ -120,3 +120,35 @@ test('a round that cannot go out says why: dropped session, or LINE unreachable 
     'ติดต่อ LINE ไม่ได้ชั่วคราว ระบบยังไม่ได้ส่งข้อความ',
   ]);
 });
+
+test('sends from one account keep their gap even across rounds; another account does not wait', async () => {
+  const w = setup();
+  w.dispatch.pauseMs = 60;
+  void w.accounts.create(1, 'บอทเย็น', 3);
+  w.gateways.for(2).connect();
+  const stamps = { 1: [], 2: [] };
+  for (const id of [1, 2]) {
+    const line = w.gateways.for(id);
+    const send = line.send.bind(line);
+    line.send = async (g, t) => {
+      stamps[id].push(Date.now());
+      return send(g, t);
+    };
+  }
+  const round = (n, account) => ({ id: n, workspaceId: 1, name: 'r' + n, lineAccountId: account });
+  const two = input().targets.slice(0, 2);
+  const at = (k) => ({ runKey: k, date: '2026-12-08', time: '08:00', trigger: 'schedule' });
+  const runs = await Promise.all([
+    w.dispatch.deliver(w.dispatch.claims(round(1, 1), two, at('a'))),
+    w.dispatch.deliver(w.dispatch.claims(round(2, 1), two, at('b'))),
+    w.dispatch.deliver(w.dispatch.claims(round(3, 2), two, at('c'))),
+  ]);
+  await Promise.all(runs.map((r) => r.done));
+  const gaps = (xs) => xs.slice(1).map((x, i) => x - xs[i]);
+  assert.equal(stamps[1].length, 4);
+  assert.ok(
+    gaps(stamps[1]).every((g) => g >= 55),
+    `account 1 gaps ${gaps(stamps[1])}`,
+  );
+  assert.ok(stamps[2][0] - stamps[1][0] < 55, 'account 2 started without waiting for account 1');
+});

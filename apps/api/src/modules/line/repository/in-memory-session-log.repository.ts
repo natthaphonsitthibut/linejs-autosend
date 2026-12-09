@@ -3,21 +3,24 @@ import { SessionLog } from '#modules/line/port/session-log.port.js';
 
 /** Same behaviour as the PostgreSQL log (one contract test runs against both). */
 export class InMemorySessionLog extends SessionLog {
-  private rows: SessionEvent[] = [];
+  private rows: (SessionEvent & { accountId: number })[] = [];
   private next = 1;
-  async append(event: NewSessionEvent) {
-    const row = { id: this.next++, ...event };
+  async append(accountId: number, event: NewSessionEvent) {
+    const row = { id: this.next++, accountId, ...event };
     this.rows.push(row);
-    return { ...row };
+    return view(row);
   }
-  async latest() {
-    const row = this.rows.at(-1);
-    return row ? { ...row } : null;
+  async latest(accountId: number) {
+    return (await this.recent(accountId, 1))[0] ?? null;
   }
-  async recent(limit: number) {
+  async recent(accountId: number, limit: number) {
     return [...this.rows]
       .reverse()
+      .filter((r) => r.accountId === accountId)
       .slice(0, limit)
-      .map((r) => ({ ...r }));
+      .map(view);
   }
 }
+const view = ({ accountId: _account, ...event }: SessionEvent & { accountId: number }): SessionEvent => ({
+  ...event,
+});

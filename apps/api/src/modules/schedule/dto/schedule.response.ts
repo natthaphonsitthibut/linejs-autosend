@@ -16,6 +16,7 @@ export const scheduleResponse = z.strictObject({
   days: z.array(z.int()),
   enabled: z.boolean(),
   targets: z.array(z.strictObject({ groupId: z.string(), groupName: z.string(), message: z.string() })),
+  lineAccountId: z.int().nullable(),
   updatedAt: z.iso.datetime(),
   nextRun: z.iso.datetime().nullable(),
 });

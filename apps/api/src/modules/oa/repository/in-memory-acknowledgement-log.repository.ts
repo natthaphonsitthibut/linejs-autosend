@@ -4,10 +4,7 @@ import { AcknowledgementLog } from '#modules/oa/port/acknowledgement-log.port.js
 /** Acknowledgements in memory, for tests and runs without a database. */
 export class InMemoryAcknowledgementLog extends AcknowledgementLog {
   private rows: (Acknowledgement & { workspaceId: number })[] = [];
-  /** The team the single OA feeds when none is named (the in-memory store knows no bin: team 1). */
-  defaultTeam = 1;
-  acknowledge({ workspaceId, ...ack }: NewAcknowledgement) {
-    const team = workspaceId ?? this.defaultTeam;
+  acknowledge({ workspaceId: team, ...ack }: NewAcknowledgement) {
     const existing = this.rows.find(
       (r) => r.workspaceId === team && r.ticket === ack.ticket && r.lineUserId === ack.lineUserId,
     );

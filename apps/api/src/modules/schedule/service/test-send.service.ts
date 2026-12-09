@@ -8,9 +8,9 @@ import { manualKey } from './manual-key.js';
 @Injectable()
 export class TestSendService {
   constructor(private readonly dispatch: DispatchService) {}
-  async execute(workspaceId: number, { scheduleName, ...target }: TestSendRequest) {
+  async execute(workspaceId: number, { scheduleName, lineAccountId, ...target }: TestSendRequest) {
     const { date, time } = bangkokParts(new Date());
-    const round = { id: null, workspaceId, name: scheduleName ?? 'การส่งทดสอบ' };
+    const round = { id: null, workspaceId, lineAccountId, name: scheduleName ?? 'การส่งทดสอบ' };
     const run = await this.dispatch.deliver(
       this.dispatch.claims(round, [target], { runKey: manualKey('t'), date, time, trigger: 'manual' }),
     );

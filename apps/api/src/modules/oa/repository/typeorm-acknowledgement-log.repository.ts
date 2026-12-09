@@ -21,27 +21,21 @@ export class TypeOrmAcknowledgementLog extends AcknowledgementLog {
     return this.db.getRepository(AcknowledgementEntity);
   }
   async acknowledge(ack: NewAcknowledgement) {
-    const team =
-      ack.workspaceId === null
-        ? () => '(SELECT min(id) FROM workspaces WHERE deleted_at IS NULL)'
-        : String(ack.workspaceId);
     const inserted = await this.rows
       .createQueryBuilder()
       .insert()
-      .values({ ...ack, workspaceId: team, at: new Date(ack.at) })
+      .values({ ...ack, workspaceId: String(ack.workspaceId), at: new Date(ack.at) })
       .orIgnore()
       .returning('*')
       .execute();
     const created = (inserted.raw as unknown[]).length > 0;
     const row = await this.rows
       .createQueryBuilder('a')
-      .where('a.ticket = :ticket AND a.line_user_id = :user', { ticket: ack.ticket, user: ack.lineUserId })
-      .andWhere(
-        ack.workspaceId === null
-          ? 'a.workspace_id IS NOT DISTINCT FROM (SELECT min(id) FROM workspaces WHERE deleted_at IS NULL)'
-          : 'a.workspace_id = :team',
-        { team: ack.workspaceId },
-      )
+      .where('a.workspace_id = :team AND a.ticket = :ticket AND a.line_user_id = :user', {
+        team: ack.workspaceId,
+        ticket: ack.ticket,
+        user: ack.lineUserId,
+      })
       .getOneOrFail();
     return { ack: toModel(row), created };
   }

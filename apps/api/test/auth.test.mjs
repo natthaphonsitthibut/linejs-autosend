@@ -130,7 +130,7 @@ function contract() {
     for (const path of [
       api.w('/schedules'),
       api.w('/deliveries'),
-      '/api/line/status',
+      api.a('/status'),
       '/api/auth/me',
       api.w('/oa/acknowledgements'),
       '/api/workspaces',

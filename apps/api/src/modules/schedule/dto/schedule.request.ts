@@ -39,7 +39,10 @@ function isDate(d: string) {
   return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(d);
 }
 
+const accountReason = 'บัญชี LINE ที่เลือกไม่ถูกต้อง';
 const common = {
+  /** The team's account the round sends from; left out or null: the team's first account. */
+  lineAccountId: z.int({ error: accountReason }).positive(accountReason).nullable().optional(),
   name: z.string({ error: nameReason }).trim().min(1, nameReason).max(limits.name, nameReason),
   time: z.string({ error: timeReason }).regex(/^([01]\d|2[0-3]):[0-5]\d$/, timeReason),
   enabled: z.boolean({ error: 'กรุณาระบุสถานะการใช้งาน' }),
@@ -65,6 +68,7 @@ const weekly = z.strictObject(
       .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
     enabled: common.enabled,
     targets: common.targets,
+    lineAccountId: common.lineAccountId,
   },
   { error: malformed },
 );
@@ -78,6 +82,7 @@ const once = z.strictObject(
     days: z.unknown().optional(),
     enabled: common.enabled,
     targets: common.targets,
+    lineAccountId: common.lineAccountId,
   },
   { error: malformed },
 );
@@ -99,6 +104,7 @@ export const scheduleRequest = z
     days: s.kind === 'once' ? [] : s.days,
     enabled: s.enabled,
     targets: s.targets,
+    lineAccountId: s.lineAccountId ?? null,
   }));
 
 export type ScheduleRequest = z.output<typeof scheduleRequest>;

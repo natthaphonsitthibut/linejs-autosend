@@ -84,6 +84,9 @@ export class Editor implements OnInit {
   readonly groupsError = input('');
   readonly groupsLoading = input(false);
   readonly loggedIn = input(false);
+  /** The team's LINE accounts: with more than one, the round picks the one it sends from. */
+  readonly accounts = input<{ id: number; name: string }[]>([]);
+  readonly senderChange = output<number | null>();
   readonly placeholders = input.required<string[]>();
   readonly defaultMessage = input.required<string>();
   readonly saved = output<ScheduleView>();
@@ -107,6 +110,10 @@ export class Editor implements OnInit {
   readonly today = new Date(new Date().setHours(0, 0, 0, 0));
   readonly formatLongDate = (d: Date) => longDate.format(d);
   readonly enabled = signal(true);
+  /** The account the round sends from; null: the team's first. */
+  readonly sender = signal<number | null>(null);
+  /** The toggle's value: the chosen account, else the team's first. */
+  readonly senderValue = computed(() => String(this.sender() ?? this.accounts()[0]?.id ?? ''));
   readonly targets = signal<Draft[]>([]);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -121,9 +128,16 @@ export class Editor implements OnInit {
     this.date.set(s.date);
     if (s.kind === 'weekly') this.days.set([...s.days]);
     this.enabled.set(s.enabled);
+    this.sender.set(s.lineAccountId);
     this.targets.set(s.targets.map((t) => ({ ...t, preview: null, confirming: false, note: '' })));
   }
 
+  pickSender(value: unknown) {
+    const id = Number(value);
+    if (!Number.isInteger(id) || id <= 0) return;
+    this.sender.set(id);
+    this.senderChange.emit(id);
+  }
   setDate(d: Date | null) {
     this.date.set(d ? isoDay(d) : null);
   }
@@ -195,7 +209,7 @@ export class Editor implements OnInit {
     if (!t) return;
     this.edit(i, { confirming: false, note: '' });
     try {
-      await api.testSend(t, this.name() || 'การส่งทดสอบ');
+      await api.testSend(t, this.name() || 'การส่งทดสอบ', this.sender());
       this.sent.emit(t.groupName || t.groupId);
     } catch (e) {
       this.edit(i, { note: message(e) });
@@ -213,6 +227,7 @@ export class Editor implements OnInit {
       days: once ? [] : this.days(),
       enabled: this.enabled(),
       targets: this.targets().map(({ groupId, groupName, message }) => ({ groupId, groupName, message })),
+      lineAccountId: this.sender(),
     };
     this.busy.set(true);
     this.error.set('');

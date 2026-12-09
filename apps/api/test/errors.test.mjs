@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HttpException } from '@nestjs/common';
-import { FakeLineGateway } from '../dist/modules/line/gateway/fake-line.gateway.js';
 import { GroupsUnavailable } from '../dist/modules/line/model/line.errors.js';
 import { ListLineGroupsService } from '../dist/modules/line/service/list-line-groups.service.js';
 import * as errors from '../dist/modules/schedule/model/schedule.errors.js';
@@ -19,7 +18,7 @@ function schedules() {
   const w = setup();
   return {
     ...w,
-    update: new UpdateScheduleService(w.schedules, w.events),
+    update: new UpdateScheduleService(w.schedules, w.events, w.messenger),
     remove: new DeleteScheduleService(w.schedules, w.events),
     sendNow: new SendScheduleNowService(w.schedules, w.dispatch),
     resend: new ResendDeliveryService(w.journal, w.dispatch),
@@ -45,6 +44,7 @@ test('resend: missing is DeliveryNotFound, sent is DeliveryNotResendable', async
 const at = { runKey: 'k', date: '2026-12-08', time: '08:00', trigger: 'manual' };
 
 test('groups while LINE is not connected is GroupsUnavailable', async () => {
-  const groups = new ListLineGroupsService(new FakeLineGateway());
-  await assert.rejects(groups.execute(), typed(GroupsUnavailable));
+  const w = setup();
+  await w.line.logout();
+  await assert.rejects(new ListLineGroupsService(w.registry).execute(1, 1), typed(GroupsUnavailable));
 });

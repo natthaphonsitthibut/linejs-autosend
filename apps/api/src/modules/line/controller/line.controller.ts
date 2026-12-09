@@ -1,16 +1,35 @@
-import { Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import {
+  type LineAccountName,
+  lineAccountNamePipe,
+  type NewLineAccount,
+  newLineAccountPipe,
+} from '#modules/line/dto/line.request.js';
 import { CancelLineLoginService } from '#modules/line/service/cancel-line-login.service.js';
 import { CheckLineSessionService } from '#modules/line/service/check-line-session.service.js';
+import { CreateLineAccountService } from '#modules/line/service/create-line-account.service.js';
 import { DisconnectLineService } from '#modules/line/service/disconnect-line.service.js';
 import { GetAccountStatusService } from '#modules/line/service/get-account-status.service.js';
 import { GetLineLoginService } from '#modules/line/service/get-line-login.service.js';
-import { ListSessionEventsService } from '#modules/line/service/list-session-events.service.js';
+import { ListLineAccountsService } from '#modules/line/service/list-line-accounts.service.js';
 import { ListLineGroupsService } from '#modules/line/service/list-line-groups.service.js';
+import { ListSessionEventsService } from '#modules/line/service/list-session-events.service.js';
+import { RemoveLineAccountService } from '#modules/line/service/remove-line-account.service.js';
+import { RenameLineAccountService } from '#modules/line/service/rename-line-account.service.js';
 import { StartLineLoginService } from '#modules/line/service/start-line-login.service.js';
+import { MinRole } from '#modules/workspace/controller/workspace.guard.js';
 
-@Controller('api/line')
+/**
+ * A team's LINE accounts. Everyone in the team sees them and may check a session; the owner adds, renames, removes,
+ * connects and disconnects them (the workspace guard checks the role).
+ */
+@Controller('api/w/:workspaceId/line/accounts')
 export class LineController {
   constructor(
+    private readonly listAccounts: ListLineAccountsService,
+    private readonly createAccount: CreateLineAccountService,
+    private readonly renameAccount: RenameLineAccountService,
+    private readonly removeAccount: RemoveLineAccountService,
     private readonly getStatus: GetAccountStatusService,
     private readonly startLogin: StartLineLoginService,
     private readonly getLogin: GetLineLoginService,
@@ -20,28 +39,74 @@ export class LineController {
     private readonly checkSession: CheckLineSessionService,
     private readonly listSessions: ListSessionEventsService,
   ) {}
-  @Get('status') status() {
-    return this.getStatus.execute();
+  @Get() list(@Param('workspaceId', ParseIntPipe) team: number) {
+    return this.listAccounts.execute(team);
   }
-  @HttpCode(200) @Post('login') login() {
-    return this.startLogin.execute();
+  @MinRole('owner') @Post() create(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Body(newLineAccountPipe) body: NewLineAccount,
+  ) {
+    return this.createAccount.execute(team, body.name ?? null);
   }
-  @Get('login') loginState() {
-    return this.getLogin.execute();
+  @MinRole('owner') @Put(':accountId') rename(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Param('accountId', ParseIntPipe) id: number,
+    @Body(lineAccountNamePipe) body: LineAccountName,
+  ) {
+    return this.renameAccount.execute(team, id, body.name);
   }
-  @HttpCode(204) @Post('login/cancel') cancel() {
-    this.cancelLogin.execute();
+  @MinRole('owner') @HttpCode(204) @Delete(':accountId') async remove(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Param('accountId', ParseIntPipe) id: number,
+  ) {
+    await this.removeAccount.execute(team, id);
   }
-  @HttpCode(204) @Post('logout') async logout() {
-    await this.disconnect.execute();
+  @Get(':accountId/status') status(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Param('accountId', ParseIntPipe) id: number,
+  ) {
+    return this.getStatus.execute(team, id);
   }
-  @Get('groups') groups() {
-    return this.listGroups.execute();
+  @MinRole('owner') @HttpCode(200) @Post(':accountId/login') login(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Param('accountId', ParseIntPipe) id: number,
+  ) {
+    return this.startLogin.execute(team, id);
   }
-  @HttpCode(200) @Post('check') check() {
-    return this.checkSession.execute();
+  @Get(':accountId/login') loginState(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Param('accountId', ParseIntPipe) id: number,
+  ) {
+    return this.getLogin.execute(team, id);
   }
-  @Get('sessions') sessions() {
-    return this.listSessions.execute();
+  @MinRole('owner') @HttpCode(204) @Post(':accountId/login/cancel') async cancel(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Param('accountId', ParseIntPipe) id: number,
+  ) {
+    await this.cancelLogin.execute(team, id);
+  }
+  @MinRole('owner') @HttpCode(204) @Post(':accountId/logout') async logout(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Param('accountId', ParseIntPipe) id: number,
+  ) {
+    await this.disconnect.execute(team, id);
+  }
+  @Get(':accountId/groups') groups(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Param('accountId', ParseIntPipe) id: number,
+  ) {
+    return this.listGroups.execute(team, id);
+  }
+  @MinRole('viewer') @HttpCode(200) @Post(':accountId/check') check(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Param('accountId', ParseIntPipe) id: number,
+  ) {
+    return this.checkSession.execute(team, id);
+  }
+  @Get(':accountId/sessions') sessions(
+    @Param('workspaceId', ParseIntPipe) team: number,
+    @Param('accountId', ParseIntPipe) id: number,
+  ) {
+    return this.listSessions.execute(team, id);
   }
 }

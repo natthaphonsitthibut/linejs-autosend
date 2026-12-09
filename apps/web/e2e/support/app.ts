@@ -21,13 +21,15 @@ export const test = base.extend<{ fresh: undefined }>({
       const db = new Client({ connectionString: databaseUrl });
       await db.connect();
       await db.query(
-        'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements, workspace_invitations, workspace_members, workspaces, user_sessions, users RESTART IDENTITY',
+        'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements, line_oa_channels, line_accounts, workspace_invitations, workspace_members, workspaces, user_sessions, users RESTART IDENTITY',
       );
       expect((await page.request.post('/api/auth/signup', { data: owner })).status()).toBe(201);
       expect((await page.request.post('/api/workspaces', { data: { name: team } })).status()).toBe(201);
-      // Disconnecting the fake account records "disconnected": clear it so the journey starts with no history.
-      await page.request.post('/api/line/logout');
-      await db.query('TRUNCATE session_events RESTART IDENTITY');
+      // The server keeps one fake LINE account per account id across journeys: make ids 1–3 and remove them, which
+      // logs those fakes out and forgets them, so the team starts without LINE accounts and nothing connected.
+      for (let i = 0; i < 3; i++) await page.request.post('/api/w/1/line/accounts', { data: {} });
+      for (const id of [1, 2, 3]) await page.request.delete(`/api/w/1/line/accounts/${id}`);
+      await db.query('TRUNCATE session_events, line_accounts RESTART IDENTITY CASCADE');
       await db.end();
       await use(undefined);
     },

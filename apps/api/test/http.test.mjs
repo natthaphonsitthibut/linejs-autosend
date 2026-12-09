@@ -53,15 +53,15 @@ function contract() {
       return schema.parse(await res.json());
     };
     await ok(await api.get('/api/settings'), 200, settingsResponse);
-    await ok(await api.get('/api/line/status'), 200, accountStatusResponse);
-    await ok(await api.post('/api/line/login'), 200, loginStateResponse);
+    await ok(await api.get(api.a('/status')), 200, accountStatusResponse);
+    await ok(await api.post(api.a('/login')), 200, loginStateResponse);
     await until(async () => {
-      const state = await ok(await api.get('/api/line/login'), 200, loginStateResponse);
+      const state = await ok(await api.get(api.a('/login')), 200, loginStateResponse);
       return state.step === 'done';
     });
-    await ok(await api.get('/api/line/status'), 200, accountStatusResponse);
-    await ok(await api.get('/api/line/groups'), 200, groupsResponse);
-    await ok(await api.post('/api/line/check'), 200, sessionStateResponse);
+    await ok(await api.get(api.a('/status')), 200, accountStatusResponse);
+    await ok(await api.get(api.a('/groups')), 200, groupsResponse);
+    await ok(await api.post(api.a('/check')), 200, sessionStateResponse);
     const s = await ok(await api.post(api.w('/schedules'), input()), 201, scheduleResponse);
     await ok(await api.put(api.w(`/schedules/${s.id}`), input()), 200, scheduleResponse);
     await ok(await api.get(api.w('/schedules')), 200, schedulesResponse);
@@ -76,24 +76,24 @@ function contract() {
       (await (await api.get(api.w('/deliveries'))).json()).every((d) => d.status === 'sent'),
     );
     await ok(await api.get(api.w('/deliveries')), 200, deliveriesResponse);
-    await ok(await api.get('/api/line/sessions'), 200, sessionEventsResponse);
+    await ok(await api.get(api.a('/sessions')), 200, sessionEventsResponse);
   });
 
   test('LINE session history: connected, a drop with its reason and duration, a blip, the owner ending it', async () => {
-    const sessions = async () => (await api.get('/api/line/sessions')).json();
+    const sessions = async () => (await api.get(api.a('/sessions'))).json();
     assert.deepEqual(await sessions(), []);
     await api.connect();
     await until(async () => (await sessions()).length === 1);
     const [connected] = await sessions();
     assert.equal(connected.kind, 'connected');
-    let status = await (await api.get('/api/line/status')).json();
+    let status = await (await api.get(api.a('/status'))).json();
     assert.deepEqual(
       [status.session.state, status.session.since, status.session.reason],
       ['ok', connected.at, null],
     );
 
     api.line.verifyError = new SessionError('logged-out', 'NOT_AUTHORIZED_DEVICE');
-    const checked = await (await api.post('/api/line/check')).json();
+    const checked = await (await api.post(api.a('/check'))).json();
     assert.equal(checked.state, 'expired');
     assert.equal(checked.reason, 'ถูกออกจากระบบจากแอป LINE');
     const [lost] = await sessions();
@@ -102,26 +102,26 @@ function contract() {
       ['lost', 'ถูกออกจากระบบจากแอป LINE', 'NOT_AUTHORIZED_DEVICE', 'น้อยกว่า 1 นาที', lost.at],
     );
     assert.equal(lost.durationMs, Date.parse(lost.at) - Date.parse(connected.at));
-    await api.post('/api/line/check'); // still lost: no second row
+    await api.post(api.a('/check')); // still lost: no second row
     assert.equal((await sessions()).length, 2);
 
     api.line.verifyError = new SessionError('network', 'ETIMEDOUT');
-    assert.equal((await (await api.post('/api/line/check')).json()).state, 'unreachable');
+    assert.equal((await (await api.post(api.a('/check'))).json()).state, 'unreachable');
     assert.equal((await sessions()).length, 2);
 
     api.line.verifyError = null;
-    await api.post('/api/line/check');
+    await api.post(api.a('/check'));
     assert.deepEqual(
       (await sessions()).map((e) => e.kind),
       ['connected', 'lost', 'connected'],
     );
-    status = await (await api.get('/api/line/status')).json();
+    status = await (await api.get(api.a('/status'))).json();
     assert.equal(status.session.state, 'ok');
 
-    await api.post('/api/line/logout');
+    await api.post(api.a('/logout'));
     const [ended] = await sessions();
     assert.deepEqual([ended.kind, ended.reason, ended.duration], ['disconnected', null, 'น้อยกว่า 1 นาที']);
-    await api.post('/api/line/logout'); // not connected any more: nothing to record
+    await api.post(api.a('/logout')); // not connected any more: nothing to record
     assert.equal((await sessions()).length, 4);
   });
 
@@ -221,34 +221,34 @@ function contract() {
   });
 
   test('LINE account: connect through QR and PIN, list groups, check, disconnect', async () => {
-    let status = await (await api.get('/api/line/status')).json();
+    let status = await (await api.get(api.a('/status'))).json();
     assert.equal(status.loggedIn, false);
     assert.deepEqual(status.session, { state: 'unchecked', checkedAt: null, since: null, reason: null });
-    assert.deepEqual(await failure(await api.get('/api/line/groups')), {
+    assert.deepEqual(await failure(await api.get(api.a('/groups'))), {
       status: 503,
       code: 'LINE_UNAVAILABLE',
       message: 'ไม่สามารถดึงรายชื่อกลุ่มได้ โปรดตรวจสอบการเชื่อมต่อบัญชี LINE',
     });
-    const started = await api.post('/api/line/login');
+    const started = await api.post(api.a('/login'));
     assert.equal(started.status, 200);
     assert.deepEqual(await started.json(), { step: 'starting' });
-    await until(async () => (await (await api.get('/api/line/login')).json()).step === 'done');
-    status = await (await api.get('/api/line/status')).json();
+    await until(async () => (await (await api.get(api.a('/login'))).json()).step === 'done');
+    status = await (await api.get(api.a('/status'))).json();
     assert.equal(status.loggedIn, true);
     assert.equal(status.displayName, 'บัญชีทดสอบ');
-    assert.equal((await (await api.get('/api/line/groups')).json()).length, 14);
-    const checked = await api.post('/api/line/check');
+    assert.equal((await (await api.get(api.a('/groups'))).json()).length, 14);
+    const checked = await api.post(api.a('/check'));
     assert.equal(checked.status, 200);
     assert.equal((await checked.json()).state, 'ok');
-    assert.equal((await api.post('/api/line/login/cancel')).status, 204);
-    assert.equal((await api.post('/api/line/logout')).status, 204);
-    assert.equal((await (await api.get('/api/line/status')).json()).loggedIn, false);
+    assert.equal((await api.post(api.a('/login/cancel'))).status, 204);
+    assert.equal((await api.post(api.a('/logout'))).status, 204);
+    assert.equal((await (await api.get(api.a('/status'))).json()).loggedIn, false);
   });
 
   test('a login can be cancelled while waiting for the scan', async () => {
-    await api.post('/api/line/login');
-    assert.equal((await api.post('/api/line/login/cancel')).status, 204);
-    assert.deepEqual(await (await api.get('/api/line/login')).json(), {
+    await api.post(api.a('/login'));
+    assert.equal((await api.post(api.a('/login/cancel'))).status, 204);
+    assert.deepEqual(await (await api.get(api.a('/login'))).json(), {
       step: 'failed',
       reason: 'ยกเลิกการเชื่อมต่อแล้ว',
     });

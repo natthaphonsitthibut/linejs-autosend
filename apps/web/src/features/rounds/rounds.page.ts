@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
+import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
@@ -15,7 +16,7 @@ import { icons } from '../../icons';
 @Component({
   selector: 'app-rounds-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, NgIcon, HlmButton, HlmCard, HlmSkeleton, HlmSwitch, HlmTableImports],
+  imports: [RouterLink, NgIcon, HlmBadge, HlmButton, HlmCard, HlmSkeleton, HlmSwitch, HlmTableImports],
   viewProviders: [icons],
   templateUrl: './rounds.page.html',
 })
@@ -57,6 +58,12 @@ export class RoundsPage {
   }
   ask(kind: 'send' | 'remove', id: number) {
     this.store.ask(kind, id);
+  }
+  /** Which account a round sends from, shown only when the team has more than one. */
+  senderName(s: ScheduleView) {
+    const accounts = this.store.accounts() ?? [];
+    if (accounts.length < 2) return '';
+    return (accounts.find((a) => a.id === s.lineAccountId) ?? accounts[0])?.name ?? '';
   }
   groupNames(s: ScheduleView) {
     return s.targets.map((t) => t.groupName || t.groupId).join(', ');

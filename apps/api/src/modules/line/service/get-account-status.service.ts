@@ -1,15 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { LineGateway } from '#modules/line/port/line-gateway.port.js';
-import { SessionMonitor } from './session-monitor.service.js';
+import type { AccountStatusResponse } from '#modules/line/dto/line.response.js';
+import type { LineAccount } from '#modules/line/model/line-account.js';
+import { AccountRegistry } from './account-registry.service.js';
 
-/** The account the console shows: who is connected, the login in progress and the last session check. */
+/** What the console shows of one account: who is connected, the login in progress and the last session check. */
 @Injectable()
 export class GetAccountStatusService {
-  constructor(
-    private readonly line: LineGateway,
-    private readonly session: SessionMonitor,
-  ) {}
-  async execute() {
-    return { ...(await this.line.account()), login: this.line.loginState(), session: this.session.state() };
+  constructor(private readonly registry: AccountRegistry) {}
+  async execute(workspaceId: number, accountId: number) {
+    return this.of(await this.registry.of(workspaceId, accountId));
+  }
+  async of(account: LineAccount): Promise<AccountStatusResponse> {
+    const line = this.registry.line(account);
+    return {
+      ...(await line.account()),
+      login: line.loginState(),
+      session: this.registry.monitor(account).state(),
+    };
   }
 }

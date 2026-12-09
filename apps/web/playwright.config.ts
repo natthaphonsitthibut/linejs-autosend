@@ -10,7 +10,7 @@ const port = Number(process.env['E2E_PORT'] ?? 4399);
 // the server share it: journeys steer the fake LINE account through a control file there.
 process.env['E2E_DATA_DIR'] ??= mkdtempSync(join(tmpdir(), 'linejs-autosend-e2e-'));
 const dataDir = process.env['E2E_DATA_DIR'];
-/** Journeys sign webhooks with it, as LINE would. */
+/** The OA channel secret the journeys set up and sign webhooks with, as LINE would. */
 export const oaSecret = 'e2e-oa-channel-secret';
 const databaseUrl =
   process.env['E2E_DATABASE_URL'] ?? 'postgres://postgres:postgres@127.0.0.1:5433/linejs_autosend_e2e';
@@ -38,7 +38,7 @@ export default defineConfig({
   webServer: {
     command: 'node dist/main.js',
     cwd: '../api',
-    url: `http://127.0.0.1:${port}/api/line/status`,
+    url: `http://127.0.0.1:${port}/api/auth/me`,
     reuseExistingServer: false,
     timeout: 60_000,
     env: {
@@ -47,8 +47,8 @@ export default defineConfig({
       LINE_FAKE: '1',
       LINE_FAKE_STEP_MS: '1000',
       DATA_DIR: dataDir,
-      // The OA's webhook secret for the journeys (a test value: the fake OA replies nowhere).
-      LINE_OA_CHANNEL_SECRET: oaSecret,
+      // Seals the teams' OA secrets (a test value: 32 bytes; the fake OA replies nowhere).
+      APP_SECRET_KEY: Buffer.from('e2e-only-key-for-sealing-oa-0032').toString('base64'),
     },
   },
   metadata: { databaseUrl },

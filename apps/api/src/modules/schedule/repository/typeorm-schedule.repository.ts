@@ -83,6 +83,7 @@ export class TypeOrmScheduleRepository extends ScheduleRepository {
     return rows.map((r) => ({
       id: r.id,
       workspaceId: Number(r.workspaceId),
+      lineAccountId: r.lineAccountId === null ? null : Number(r.lineAccountId),
       name: r.name,
       kind: r.kind,
       date: r.date,
@@ -97,6 +98,7 @@ export class TypeOrmScheduleRepository extends ScheduleRepository {
   }
 }
 const fields = (i: ScheduleInput) => ({
+  lineAccountId: i.lineAccountId === null ? null : String(i.lineAccountId),
   name: i.name,
   kind: i.kind,
   date: i.date,

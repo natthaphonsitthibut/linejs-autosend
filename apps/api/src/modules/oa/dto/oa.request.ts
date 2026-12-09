@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { InvalidOaSettings } from '#modules/oa/model/oa.errors.js';
+import { oaNameMax } from '#modules/oa/model/oa.js';
+import { ZodValidationPipe } from '#shared/http/zod-validation.pipe.js';
 
 /**
  * A LINE webhook body, read leniently: `events` must be a list, and each event is kept only if it is one this module
@@ -24,3 +27,26 @@ export const groupPostback = z.object({
 });
 export type GroupText = z.output<typeof groupText>;
 export type GroupPostback = z.output<typeof groupPostback>;
+
+const nameReason = `กรุณาระบุชื่อ OA ความยาวไม่เกิน ${oaNameMax} ตัวอักษร`;
+const secretReason = 'กรุณาระบุ Channel secret ให้ถูกต้อง';
+const tokenReason = 'กรุณาระบุ Channel access token ให้ถูกต้อง';
+/** A team's OA settings. Leave the secret or the token out to keep the stored one. */
+export const oaSettings = z.strictObject(
+  {
+    name: z.string({ error: nameReason }).trim().min(1, nameReason).max(oaNameMax, nameReason),
+    channelSecret: z
+      .string({ error: secretReason })
+      .trim()
+      .regex(/^[\x21-\x7e]{8,200}$/, secretReason)
+      .optional(),
+    accessToken: z
+      .string({ error: tokenReason })
+      .trim()
+      .regex(/^[\x21-\x7e]{8,1000}$/, tokenReason)
+      .optional(),
+  },
+  { error: 'ข้อมูลไม่ถูกต้อง' },
+);
+export type OaSettings = z.output<typeof oaSettings>;
+export const oaSettingsPipe = new ZodValidationPipe(oaSettings, (m) => new InvalidOaSettings(m));

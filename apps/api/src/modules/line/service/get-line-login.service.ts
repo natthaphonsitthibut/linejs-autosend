@@ -1,17 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { LineGateway } from '#modules/line/port/line-gateway.port.js';
-import { SessionMonitor } from './session-monitor.service.js';
+import { AccountRegistry } from './account-registry.service.js';
 
 /** Polled while connecting; once done, re-checks the session so the console turns green straight away. */
 @Injectable()
 export class GetLineLoginService {
-  constructor(
-    private readonly line: LineGateway,
-    private readonly session: SessionMonitor,
-  ) {}
-  execute() {
-    const state = this.line.loginState();
-    if (state.step === 'done') void this.session.check();
+  constructor(private readonly registry: AccountRegistry) {}
+  async execute(workspaceId: number, accountId: number) {
+    const account = await this.registry.of(workspaceId, accountId);
+    const state = this.registry.line(account).loginState();
+    if (state.step === 'done') void this.registry.monitor(account).check();
     return state;
   }
 }

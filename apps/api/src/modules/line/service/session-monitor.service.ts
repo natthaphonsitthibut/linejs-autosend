@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { SessionError } from '#modules/line/model/line.errors.js';
 import {
   describeEvents,
@@ -16,15 +16,14 @@ import { ChangeFeed } from '#shared/events/change-feed.js';
 const unchecked: SessionState = { state: 'unchecked', checkedAt: null, since: null, reason: null };
 
 /**
- * Checks the saved LINE session every 10 minutes (one getProfile call) and before every round, and keeps the log of
- * connections and drops: a passing check after anything else is "connected", a failing one (not the network) after
- * anything else is "lost", the owner ending it is "disconnected". Each change is recorded once.
+ * One LINE account's session: checked every 10 minutes (one getProfile call, see AccountRegistry) and before every
+ * round, with the log of connections and drops: a passing check after anything else is "connected", a failing one
+ * (not the network) after anything else is "lost", the owner ending it is "disconnected". Each change is recorded
+ * once. `account` says whose log it writes and which team's console hears of it.
  */
-@Injectable()
-export class SessionMonitor implements OnApplicationBootstrap, OnApplicationShutdown {
+export class SessionMonitor {
   static readonly everyMs = 10 * 60_000;
   private current: SessionState = unchecked;
-  private timer?: NodeJS.Timeout;
   private running?: Promise<{ state: SessionState; error: SessionError | null }> | undefined;
   private readonly log = new Logger('Session');
   constructor(
@@ -32,6 +31,7 @@ export class SessionMonitor implements OnApplicationBootstrap, OnApplicationShut
     private readonly sessions: SessionLog,
     private readonly clock: Clock,
     private readonly events: ChangeFeed,
+    private readonly account: { id: number; workspaceId: number | null } = { id: 1, workspaceId: null },
   ) {}
 
   state() {
@@ -51,13 +51,13 @@ export class SessionMonitor implements OnApplicationBootstrap, OnApplicationShut
 
   /** The owner ended the connection (only called while one existed). */
   async disconnected() {
-    const latest = await this.sessions.latest();
+    const latest = await this.sessions.latest(this.account.id);
     if (latest?.kind !== 'disconnected') await this.record('disconnected', null, null);
   }
 
   /** Newest first, with reasons and durations. */
   async history(limit: number): Promise<SessionEventView[]> {
-    return describeEvents(await this.sessions.recent(limit + 1), limit);
+    return describeEvents(await this.sessions.recent(this.account.id, limit + 1), limit);
   }
 
   /** Overlapping checks share one LINE call. */
@@ -70,7 +70,7 @@ export class SessionMonitor implements OnApplicationBootstrap, OnApplicationShut
   private async checkOnce(): Promise<{ state: SessionState; error: SessionError | null }> {
     if (!(await this.line.account()).loggedIn) {
       this.current = unchecked;
-      this.events.emit('account');
+      this.events.emit('account', this.account.workspaceId);
       return { state: this.current, error: new SessionError('logged-out', 'not authenticated') };
     }
     const checkedAt = this.clock.now().toISOString();
@@ -80,7 +80,7 @@ export class SessionMonitor implements OnApplicationBootstrap, OnApplicationShut
     } catch (e) {
       error = e instanceof SessionError ? e : new SessionError('unknown', null);
     }
-    let latest = await this.sessions.latest();
+    let latest = await this.sessions.latest(this.account.id);
     if (!error) {
       if (latest?.kind !== 'connected') latest = await this.record('connected', null, null);
       this.current = { state: 'ok', checkedAt, since: latest.at, reason: null };
@@ -90,23 +90,20 @@ export class SessionMonitor implements OnApplicationBootstrap, OnApplicationShut
     } else {
       if (latest?.kind !== 'lost') {
         latest = await this.record('lost', error.kind, error.detail);
-        this.log.warn(`LINE session lost (${error.kind})`);
+        this.log.warn(`LINE session of account ${this.account.id} lost (${error.kind})`);
       }
       const reason = latest.reasonKind ?? error.kind;
       this.current = { state: 'expired', checkedAt, since: latest.at, reason: lostReasons[reason] };
     }
-    this.events.emit('account');
+    this.events.emit('account', this.account.workspaceId);
     return { state: this.current, error };
   }
   private record(kind: SessionEvent['kind'], reasonKind: LostReason | null, detail: string | null) {
-    return this.sessions.append({ kind, reasonKind, detail, at: this.clock.now().toISOString() });
-  }
-
-  onApplicationBootstrap() {
-    void this.check();
-    this.timer = setInterval(() => void this.check(), SessionMonitor.everyMs);
-  }
-  onApplicationShutdown() {
-    clearInterval(this.timer);
+    return this.sessions.append(this.account.id, {
+      kind,
+      reasonKind,
+      detail,
+      at: this.clock.now().toISOString(),
+    });
   }
 }
