@@ -1,4 +1,5 @@
-export type DomainErrorKind = 'bad_request' | 'forbidden' | 'not_found' | 'conflict' | 'unavailable';
+export type DomainErrorKind =
+  'bad_request' | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'unavailable';
 
 /**
  * A typed error thrown by services, gateways and guards: a stable machine code and a Thai message for the owner.

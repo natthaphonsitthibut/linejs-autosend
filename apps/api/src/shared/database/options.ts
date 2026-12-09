@@ -1,16 +1,25 @@
 import type { DataSourceOptions } from 'typeorm';
 import { SessionEventEntity } from '#modules/line/model/session-event.entity.js';
+import { AcknowledgementEntity } from '#modules/oa/model/acknowledgement.entity.js';
 import { DeliveryEntity } from '#modules/schedule/model/delivery.entity.js';
 import { ScheduleEntity, ScheduleTargetEntity } from '#modules/schedule/model/schedule.entity.js';
 import { CreateSchedules1796900000000 } from './migrations/1796900000000-create-schedules.js';
 import { CreateSessionEvents1797000000000 } from './migrations/1797000000000-create-session-events.js';
 import { AddDeliveryCheckedAt1797100000000 } from './migrations/1797100000000-add-delivery-checked-at.js';
+import { CreateCaseAcknowledgements1797200000000 } from './migrations/1797200000000-create-case-acknowledgements.js';
 
-export const entities = [ScheduleEntity, ScheduleTargetEntity, DeliveryEntity, SessionEventEntity];
+export const entities = [
+  ScheduleEntity,
+  ScheduleTargetEntity,
+  DeliveryEntity,
+  SessionEventEntity,
+  AcknowledgementEntity,
+];
 export const migrations = [
   CreateSchedules1796900000000,
   CreateSessionEvents1797000000000,
   AddDeliveryCheckedAt1797100000000,
+  CreateCaseAcknowledgements1797200000000,
 ];
 
 /** Migrations run on start so the owner never has to type a command; synchronize stays off. */

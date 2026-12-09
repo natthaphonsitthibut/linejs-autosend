@@ -5,6 +5,7 @@ import type {
   SessionEventResponse as SessionEvent,
   SessionStateResponse as SessionState,
 } from '../../api/src/modules/line/dto/line.response';
+import type { AcknowledgementsResponse } from '../../api/src/modules/oa/dto/oa.response';
 import type { DeliveryResponse as Delivery } from '../../api/src/modules/schedule/dto/delivery.response';
 import type {
   ScheduleResponse as ScheduleView,
@@ -12,8 +13,12 @@ import type {
 } from '../../api/src/modules/schedule/dto/schedule.response';
 import type { ScheduleInput, Target } from '../../api/src/modules/schedule/model/schedule';
 
+/** One person acknowledging one case in a LINE group (pressed under the OA's case card). */
+type Acknowledgement = AcknowledgementsResponse[number];
+
 // The API's response schemas (zod, checked by its HTTP tests) are the console's types.
 export type {
+  Acknowledgement,
   AccountStatus,
   Delivery,
   Group,
@@ -76,6 +81,7 @@ export const api = {
   resend: (id: number) => call<{ groups: number }>('POST', `/api/deliveries/${id}/resend`),
   /** The owner looked in the group: did the unconfirmed message arrive? */
   check: (id: number, arrived: boolean) => call<Delivery>('POST', `/api/deliveries/${id}/check`, { arrived }),
+  acknowledgements: () => call<Acknowledgement[]>('GET', '/api/oa/acknowledgements'),
 };
 
 /** Monday-first, as people read a week in Thailand. Values are JS weekdays (0 = Sunday). */

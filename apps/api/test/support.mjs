@@ -8,6 +8,11 @@ import { AppModule, httpProviders } from '../dist/app.module.js';
 import { EventsModule } from '../dist/modules/events/events.module.js';
 import { FakeLineGateway } from '../dist/modules/line/gateway/fake-line.gateway.js';
 import { LineModule } from '../dist/modules/line/line.module.js';
+import { FakeOaGateway } from '../dist/modules/oa/gateway/fake-oa.gateway.js';
+import { OaModule } from '../dist/modules/oa/oa.module.js';
+import { AcknowledgementLog } from '../dist/modules/oa/port/acknowledgement-log.port.js';
+import { OaMessenger } from '../dist/modules/oa/port/oa-messenger.port.js';
+import { InMemoryAcknowledgementLog } from '../dist/modules/oa/repository/in-memory-acknowledgement-log.repository.js';
 import { LineGateway } from '../dist/modules/line/port/line-gateway.port.js';
 import { SessionLog } from '../dist/modules/line/port/session-log.port.js';
 import { SessionMonitor } from '../dist/modules/line/service/session-monitor.service.js';
@@ -86,7 +91,7 @@ export function recorder(events = new ChangeFeed()) {
   return { events, seen, stop: () => sub.unsubscribe() };
 }
 
-const config = (databaseUrl) =>
+const config = (databaseUrl, oaSecret = null) =>
   new AppConfig(
     databaseUrl ?? 'postgres://unused',
     0,
@@ -96,6 +101,8 @@ const config = (databaseUrl) =>
     true,
     5,
     {},
+    oaSecret,
+    null,
   );
 
 /**
@@ -103,12 +110,13 @@ const config = (databaseUrl) =>
  * `databaseUrl` given: the whole AppModule on that PostgreSQL. Omitted: the feature modules with in-memory
  * repositories, so the HTTP contract is checked on every run without a database.
  */
-export async function startApi(databaseUrl) {
+export async function startApi(databaseUrl, { oaSecret = null } = {}) {
   const line = new FakeLineGateway({ stepMs: 5, sendDelayMs: 0 });
+  const oa = new FakeOaGateway();
   let builder = databaseUrl
     ? Test.createTestingModule({ imports: [AppModule] })
     : Test.createTestingModule({
-        imports: [ConfigModule, EventsModule, LineModule, ScheduleModule],
+        imports: [ConfigModule, EventsModule, LineModule, ScheduleModule, OaModule],
         providers: httpProviders,
       })
         .overrideProvider(ScheduleRepository)
@@ -116,13 +124,17 @@ export async function startApi(databaseUrl) {
         .overrideProvider(DeliveryJournal)
         .useValue(new InMemoryDeliveryJournal())
         .overrideProvider(SessionLog)
-        .useValue(new InMemorySessionLog());
+        .useValue(new InMemorySessionLog())
+        .overrideProvider(AcknowledgementLog)
+        .useValue(new InMemoryAcknowledgementLog());
   builder = builder
     .overrideProvider(AppConfig)
-    .useValue(config(databaseUrl))
+    .useValue(config(databaseUrl, oaSecret))
     .overrideProvider(LineGateway)
-    .useValue(line);
-  const app = (await builder.compile()).createNestApplication({ logger: false });
+    .useValue(line)
+    .overrideProvider(OaMessenger)
+    .useValue(oa);
+  const app = (await builder.compile()).createNestApplication({ logger: false, rawBody: true });
   app.get(DispatchService).pauseMs = 0;
   await app.listen(0, '127.0.0.1');
   const base = `http://127.0.0.1:${app.getHttpServer().address().port}`;
@@ -136,7 +148,9 @@ export async function startApi(databaseUrl) {
       });
   const api = {
     line,
+    oa,
     app,
+    base,
     get: (path, headers) => send('GET')(path, undefined, headers),
     post: send('POST'),
     put: send('PUT'),
@@ -150,7 +164,13 @@ export async function startApi(databaseUrl) {
       line.verifyError = null;
       await app
         .get(DataSource)
-        .query('TRUNCATE deliveries, schedule_targets, schedules, session_events RESTART IDENTITY');
+        .query(
+          'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements RESTART IDENTITY',
+        );
+      oa.replies.length = 0;
+      oa.names.clear();
+      oa.replyError = null;
+      oa.nameError = null;
     },
     async connect() {
       await api.post('/api/line/login');

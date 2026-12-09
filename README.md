@@ -64,6 +64,7 @@ A newly added group starts with a case-notice template, which you can edit.
   | `unknown` | the send may have reached LINE (timeout, unreadable receipt, crash) | only by hand, after checking the group     |
 
 - **Pacing.** Calls to LINE run one at a time, with a 1.2 s gap between groups.
+- **Case acknowledgements (LINE OA).** With `LINE_OA_CHANNEL_SECRET` set, `POST /api/oa/webhook` takes LINE's webhook (the only route open to other machines; it must carry LINE's signature). A group message `แจ้งเคส <number>` gets a Flex card with a "รับทราบ" button; each press is recorded once per person per case and confirmed in the group. The console lists them under การรับทราบ. Replies use `LINE_OA_ACCESS_TOKEN` (reply messages do not use the push quota).
 - **Local-only API.** The server listens on `127.0.0.1` only. The API also refuses requests whose Host or Origin is not this machine, so other websites cannot use your LINE account through it.
 
 ## Checks

@@ -28,7 +28,9 @@ import { Qr } from './qr';
 import { ToastHost } from './toast';
 
 /** Which page a path belongs to, in menu order. */
-const pageOf = (url: string) => (url.startsWith('/history') ? 1 : 0);
+/** Menu order, for the slide direction. */
+const pageOf = (url: string) =>
+  url.startsWith('/acknowledgements') ? 2 : url.startsWith('/history') ? 1 : 0;
 
 /**
  * The frame around every page: brand, LINE account, menu, alerts and the connect panel. The pages themselves

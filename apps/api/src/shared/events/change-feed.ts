@@ -1,7 +1,7 @@
 import { Injectable, MessageEvent } from '@nestjs/common';
 import { interval, map, merge, Observable, Subject } from 'rxjs';
 
-export type Change = 'deliveries' | 'schedules' | 'account';
+export type Change = 'deliveries' | 'schedules' | 'account' | 'acknowledgements';
 
 /**
  * In-process change feed for the console (server-sent events). Services publish what changed, never data; the

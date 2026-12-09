@@ -14,7 +14,9 @@ export const test = base.extend<{ fresh: undefined }>({
       await request.post('/api/line/logout');
       const db = new Client({ connectionString: databaseUrl });
       await db.connect();
-      await db.query('TRUNCATE deliveries, schedule_targets, schedules, session_events RESTART IDENTITY');
+      await db.query(
+        'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements RESTART IDENTITY',
+      );
       await db.end();
       await use(undefined);
     },
