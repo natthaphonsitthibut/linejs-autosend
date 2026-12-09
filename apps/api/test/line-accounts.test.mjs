@@ -111,7 +111,7 @@ function contract() {
       status: 409,
       code: 'LINE_ACCOUNT_LIMIT',
     });
-    for (const body of [{ name: '' }, { name: 'x'.repeat(81) }, { name: 'x', extra: 1 }])
+    for (const body of [{ name: '' }, { name: 'x'.repeat(51) }, { name: 'x', extra: 1 }])
       assert.equal((await api.post(api.w('/line/accounts'), body)).status, 400);
     const [, two] = await (await api.get(api.w('/line/accounts'))).json();
     assert.equal((await api.put(api.a('', two.id), { name: 'บอทเช้า' })).status, 200);

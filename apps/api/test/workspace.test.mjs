@@ -66,7 +66,7 @@ const join = async (email, role = 'editor', id = api.ws) => {
 };
 
 function contract() {
-  test('creating a team: the creator is its owner; the name is 1–80 characters after trimming', async () => {
+  test('creating a team: the creator is its owner; the name is 1–50 characters after trimming', async () => {
     const res = await api.post('/api/workspaces', { name: '  ฝ่ายบริการ  ' });
     assert.equal(res.status, 201);
     const team = workspaceResponse.parse(await res.json());
@@ -81,13 +81,13 @@ function contract() {
     );
     workspaceResponse.parse(await (await api.get(api.w('', team.id))).json());
     const other = await api.user('other@example.com');
-    for (const name of ['', '   ', 'ก'.repeat(81)])
+    for (const name of ['', '   ', 'ก'.repeat(51)])
       assert.deepEqual(await error(await other.post('/api/workspaces', { name })), {
         status: 400,
         code: 'INVALID_WORKSPACE',
       });
     assert.equal((await other.post('/api/workspaces', { name: 'ก' })).status, 201);
-    assert.equal((await other.post('/api/workspaces', { name: 'ก'.repeat(80) })).status, 201);
+    assert.equal((await other.post('/api/workspaces', { name: 'ก'.repeat(50) })).status, 201);
     assert.equal((await other.post('/api/workspaces', { name: 'x', extra: 1 })).status, 400);
   });
 

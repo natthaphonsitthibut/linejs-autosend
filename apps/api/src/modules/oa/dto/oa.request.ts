@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { InvalidOaSettings } from '#modules/oa/model/oa.errors.js';
 import { oaNameMax } from '#modules/oa/model/oa.js';
 import { ZodValidationPipe } from '#shared/http/zod-validation.pipe.js';
+import { displayName } from '#shared/text/display-name.js';
 
 /**
  * A LINE webhook body, read leniently: `events` must be a list, and each event is kept only if it is one this module
@@ -34,7 +35,7 @@ const tokenReason = 'กรุณาระบุ Channel access token ให้�
 /** A team's OA settings. Leave the secret or the token out to keep the stored one. */
 export const oaSettings = z.strictObject(
   {
-    name: z.string({ error: nameReason }).trim().min(1, nameReason).max(oaNameMax, nameReason),
+    name: displayName(oaNameMax, nameReason),
     channelSecret: z
       .string({ error: secretReason })
       .trim()

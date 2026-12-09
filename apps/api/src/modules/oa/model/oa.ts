@@ -27,7 +27,7 @@ export interface OaChannelView {
   hasAccessToken: boolean;
   webhookPath: string;
 }
-export const oaNameMax = 80;
+export const oaNameMax = 50;
 export const webhookPath = (channelId: number) => `/api/oa/${channelId}/webhook`;
 export const toChannelView = (c: OaChannel): OaChannelView => ({
   id: c.id,
