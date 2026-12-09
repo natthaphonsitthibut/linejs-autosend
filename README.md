@@ -28,7 +28,7 @@ Migrations run on start. To run them by hand: `pnpm migration:run` or `pnpm migr
 Then, in the console:
 
 1. **Connect LINE** ("เชื่อมต่อบัญชี LINE"). Scan the QR with the LINE app on your phone, then type the PIN the page shows. The QR and PIN expire after 3 minutes; the page counts down. The session is saved to `apps/api/runtime/line-session.json` with `0600` permissions and is never committed.
-2. **Add a round.** Give it a name, a time (Bangkok), the days it runs, and its groups. Each group gets its own message.
+2. **Add a round.** Give it a name, a time (Bangkok), the days it runs (every week on chosen weekdays, or once on a date picked in the calendar), and its groups. Each group gets its own message.
 3. **Test it.** Use "ส่งทดสอบ" on a group in the editor, or "ส่งทันที" on a round. Each asks for confirmation first.
 
 To try the console without LINE, set `LINE_FAKE=1` in `.env`. Login, groups and sends are then simulated.
@@ -52,7 +52,7 @@ A newly added group starts with a case-notice template, which you can edit.
 
 ## Delivery rules
 
-- **Due window.** A round runs at its set minute on its chosen days. If the server was down at that minute, the round still goes out when the server comes back, as long as that is within 15 minutes. A round saved after its time waits for the next day it runs.
+- **Due window.** A round runs at its set minute on its chosen days. If the server was down at that minute, the round still goes out when the server comes back, as long as that is within 15 minutes. A round saved after its time waits for the next day it runs. A one-time round goes out on its date only; one switched on for a moment already past is refused.
 - **No double sends.** Before calling LINE, each `(round occurrence, group)` row is claimed as `sending` under a unique key in PostgreSQL. Polls, manual sends and several server processes therefore never send the same occurrence to a group twice. A crash leaves evidence: rows still `sending` at startup become `unknown`.
 - **Session check.** The LINE session is verified once per round. If it has expired, nothing is sent and every group is marked `failed`, which is safe to send again.
 - **Statuses:**
