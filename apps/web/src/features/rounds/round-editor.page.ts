@@ -9,9 +9,9 @@ import {
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import type { ScheduleView } from '../../api';
-import { ConsoleStore } from '../../core/state/console.store';
-import { Editor } from '../../editor';
+import type { ScheduleView } from '@core/api/api.client';
+import { ConsoleStore } from '@core/state/console.store';
+import { Editor } from '@features/rounds/ui/editor';
 
 /**
  * /rounds/new and /rounds/:id/edit. Waits for the rounds to load (a reload lands here first), and goes back to

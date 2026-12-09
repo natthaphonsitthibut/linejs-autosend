@@ -14,6 +14,9 @@
     "noFallthroughCasesInSwitch": true,
     "noPropertyAccessFromIndexSignature": true,
     "paths": {
+      "@core/*": ["./src/core/*"],
+      "@features/*": ["./src/features/*"],
+      "@api/*": ["../api/src/modules/*"],
       "@spartan-ng/helm/button": ["./src/shared/ui/button/src/index.ts"],
       "@spartan-ng/helm/utils": ["./src/shared/ui/utils/src/index.ts"],
       "@spartan-ng/helm/input": ["./src/shared/ui/input/src/index.ts"],

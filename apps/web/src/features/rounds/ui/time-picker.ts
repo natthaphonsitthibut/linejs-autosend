@@ -12,7 +12,7 @@ import { NgIcon } from '@ng-icons/core';
 import { BrnPopover } from '@spartan-ng/brain/popover';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmPopoverImports } from '@spartan-ng/helm/popover';
-import { icons } from './icons';
+import { icons } from '@core/ui/icons';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const HOURS = Array.from({ length: 24 }, (_, h) => pad(h));

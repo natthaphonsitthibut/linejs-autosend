@@ -18,10 +18,18 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSwitch } from '@spartan-ng/helm/switch';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
-import { icons } from './icons';
-import { GroupCombobox } from './group-combobox';
-import { TimePicker } from './time-picker';
-import { api, ApiError, type Group, type ScheduleInput, type ScheduleView, type Target, week } from './api';
+import { icons } from '@core/ui/icons';
+import { GroupCombobox } from '@features/rounds/ui/group-combobox';
+import { TimePicker } from '@features/rounds/ui/time-picker';
+import {
+  api,
+  ApiError,
+  type Group,
+  type ScheduleInput,
+  type ScheduleView,
+  type Target,
+  week,
+} from '@core/api/api.client';
 
 type Draft = Target & { preview: string | null; confirming: boolean; note: string };
 

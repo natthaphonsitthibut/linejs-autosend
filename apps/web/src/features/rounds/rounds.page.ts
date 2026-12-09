@@ -7,10 +7,10 @@ import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmSwitch } from '@spartan-ng/helm/switch';
 import { HlmTableImports } from '@spartan-ng/helm/table';
-import { daysLabel, formatDate, formatWhen, type ScheduleView, week } from '../../api';
-import { ConsoleStore } from '../../core/state/console.store';
-import { TeamStore } from '../../core/state/team.store';
-import { icons } from '../../icons';
+import { daysLabel, formatDate, formatWhen, type ScheduleView, week } from '@core/api/api.client';
+import { ConsoleStore } from '@core/state/console.store';
+import { TeamStore } from '@core/state/team.store';
+import { icons } from '@core/ui/icons';
 
 /** /rounds: every round with its days, next run and switch; send now, edit or delete one. */
 @Component({

@@ -5,10 +5,10 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
-import { type Delivery, formatStamp, sessionEventLabel, statusLabel } from '../../api';
-import { ConsoleStore } from '../../core/state/console.store';
-import { TeamStore } from '../../core/state/team.store';
-import { icons } from '../../icons';
+import { type Delivery, formatStamp, sessionEventLabel, statusLabel } from '@core/api/api.client';
+import { ConsoleStore } from '@core/state/console.store';
+import { TeamStore } from '@core/state/team.store';
+import { icons } from '@core/ui/icons';
 
 /** /history: what was sent to each group and how it went, and when the LINE account connected or dropped. */
 @Component({

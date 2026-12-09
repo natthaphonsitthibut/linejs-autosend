@@ -14,9 +14,9 @@ import {
   type SessionEvent,
   type SessionState,
   type Settings,
-} from '../../api';
-import { Toasts } from '../../toast';
-import { TeamStore } from './team.store';
+} from '@core/api/api.client';
+import { Toasts } from '@core/ui/toast';
+import { TeamStore } from '@core/state/team.store';
 
 export type Confirm = { kind: 'send' | 'remove' | 'resend' | 'check' | 'logout'; id: number } | null;
 

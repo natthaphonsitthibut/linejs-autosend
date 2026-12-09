@@ -3,10 +3,10 @@ import { RouterLink } from '@angular/router';
 import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCard } from '@spartan-ng/helm/card';
-import { type Invitation, roleLabel, teams } from '../../api';
-import { AuthStore } from '../../core/state/auth.store';
-import { text } from '../../core/state/console.store';
-import { TeamStore } from '../../core/state/team.store';
+import { type Invitation, roleLabel, teams } from '@core/api/api.client';
+import { AuthStore } from '@core/state/auth.store';
+import { text } from '@core/state/console.store';
+import { TeamStore } from '@core/state/team.store';
 
 /** /invite/:token — an invitation link: which team and role, then joining it. */
 @Component({
