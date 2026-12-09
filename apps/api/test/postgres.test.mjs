@@ -83,6 +83,20 @@ test('the database rejects what the app would never write', opts, async () => {
   await assert.rejects(
     db.query(`INSERT INTO schedules (name, time, days, enabled) VALUES ('x', '08:00', '{9}', true)`),
   );
+  // Team, LINE account and OA names: 1–50 characters, counted like the API (code points).
+  await db.query(`INSERT INTO workspaces (name) VALUES (repeat('ก', 50))`);
+  await assert.rejects(
+    db.query(`INSERT INTO workspaces (name) VALUES (repeat('ก', 51))`),
+    /workspaces_name_check/,
+  );
+  await assert.rejects(
+    db.query(`INSERT INTO line_accounts (workspace_id, name) VALUES (1, repeat('x', 51))`),
+    /line_accounts_name_check/,
+  );
+  await assert.rejects(
+    db.query(`UPDATE line_accounts SET name = '' WHERE id = 1`),
+    /line_accounts_name_check/,
+  );
 });
 
 test('concurrent claims of one occurrence: exactly one sender per group', opts, async () => {

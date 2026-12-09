@@ -3,6 +3,7 @@ import { normalEmail } from '#modules/auth/model/session.js';
 import { InvalidWorkspaceRequest } from '#modules/workspace/model/workspace.errors.js';
 import { nameMax } from '#modules/workspace/model/workspace.js';
 import { ZodValidationPipe } from '#shared/http/zod-validation.pipe.js';
+import { displayName } from '#shared/text/display-name.js';
 
 const nameReason = `กรุณาระบุชื่อทีม ความยาวไม่เกิน ${nameMax} ตัวอักษร`;
 const emailReason = 'กรุณากรอกอีเมลให้ถูกต้อง';
@@ -11,7 +12,7 @@ const invalid = (message: string) => new InvalidWorkspaceRequest(message);
 const invitedRole = z.enum(['editor', 'viewer'], { error: roleReason });
 
 export const workspaceName = z.strictObject(
-  { name: z.string({ error: nameReason }).trim().min(1, nameReason).max(nameMax, nameReason) },
+  { name: displayName(nameMax, nameReason) },
   { error: 'ข้อมูลไม่ถูกต้อง' },
 );
 export type WorkspaceName = z.output<typeof workspaceName>;

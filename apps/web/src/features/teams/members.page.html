@@ -17,7 +17,7 @@
         hlmInput
         id="team-rename"
         name="name"
-        maxlength="80"
+        maxlength="50"
         required
         [value]="name()"
         (input)="name.set($any($event.target).value)"
@@ -140,7 +140,7 @@
           hlmInput
           id="account-name"
           name="accountName"
-          maxlength="80"
+          maxlength="50"
           [value]="accountName()"
           (input)="accountName.set($any($event.target).value)"
         />
@@ -246,7 +246,7 @@
           hlmInput
           id="oa-name"
           name="oaName"
-          maxlength="80"
+          maxlength="50"
           required
           [value]="oaName()"
           (input)="oaName.set($any($event.target).value)"

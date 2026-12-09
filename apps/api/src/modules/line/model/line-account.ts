@@ -19,6 +19,6 @@ export interface AccountActor extends Connector {
 /** The owner, or whoever connected the account, may end or replace its connection. */
 export const handles = (actor: AccountActor, account: LineAccount) =>
   actor.role === 'owner' || account.connectedBy?.userId === actor.userId;
-export const accountNameMax = 80;
+export const accountNameMax = 50;
 /** The name of a team's n-th account when none is given. */
 export const defaultAccountName = (n: number) => `บัญชี LINE ${n}`;

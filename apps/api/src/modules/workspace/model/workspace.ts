@@ -34,7 +34,7 @@ export interface WorkspaceLimits {
   members: number;
 }
 
-export const nameMax = 80;
+export const nameMax = 50;
 /** A deleted team can be restored for 30 days; the daily purge removes it after that. */
 export const binLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 /** An invitation link works for 7 days. */

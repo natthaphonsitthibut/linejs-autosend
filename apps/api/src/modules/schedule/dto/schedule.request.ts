@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ZodValidationPipe } from '#shared/http/zod-validation.pipe.js';
 import { InvalidSchedule } from '#modules/schedule/model/schedule.errors.js';
 import { isGroupId, limits, type ScheduleInput } from '#modules/schedule/model/schedule.js';
+import { displayName } from '#shared/text/display-name.js';
 
 const malformed = 'ข้อมูลรอบการส่งไม่ถูกต้อง';
 const nameReason = `กรุณาระบุชื่อรอบการส่ง ความยาวไม่เกิน ${limits.name} ตัวอักษร`;
@@ -43,7 +44,7 @@ const accountReason = 'บัญชี LINE ที่เลือกไม่ถ
 const common = {
   /** The team's account the round sends from; left out or null: the team's first account. */
   lineAccountId: z.int({ error: accountReason }).positive(accountReason).nullable().optional(),
-  name: z.string({ error: nameReason }).trim().min(1, nameReason).max(limits.name, nameReason),
+  name: displayName(limits.name, nameReason),
   time: z.string({ error: timeReason }).regex(/^([01]\d|2[0-3]):[0-5]\d$/, timeReason),
   enabled: z.boolean({ error: 'กรุณาระบุสถานะการใช้งาน' }),
   targets: z

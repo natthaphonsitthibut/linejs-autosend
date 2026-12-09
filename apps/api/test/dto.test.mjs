@@ -7,6 +7,12 @@ import { previewRequestPipe, testSendRequestPipe } from '../dist/modules/schedul
 import { scheduleRequestPipe } from '../dist/modules/schedule/dto/schedule.request.js';
 import { InvalidMessage, InvalidSchedule } from '../dist/modules/schedule/model/schedule.errors.js';
 import { InvalidRequest } from '../dist/shared/errors/domain-error.js';
+import { lineAccountNamePipe } from '../dist/modules/line/dto/line.request.js';
+import { InvalidLineAccount } from '../dist/modules/line/model/line.errors.js';
+import { oaSettingsPipe } from '../dist/modules/oa/dto/oa.request.js';
+import { InvalidOaSettings } from '../dist/modules/oa/model/oa.errors.js';
+import { workspaceNamePipe } from '../dist/modules/workspace/dto/workspace.request.js';
+import { InvalidWorkspaceRequest } from '../dist/modules/workspace/model/workspace.errors.js';
 import { group, input } from './support.mjs';
 
 const rejects = (pipe, body, type, message) =>
@@ -154,3 +160,57 @@ test('a one-time round: a real date, no weekdays; old clients without a kind sti
     'ข้อมูลรอบการส่งไม่ถูกต้อง',
   );
 });
+
+// Names people see (team, LINE account, OA, round): one rule. NFC, any run of white space → one space, trimmed;
+// then 1–max code points (as PostgreSQL's length() counts) and no invisible or direction-changing characters.
+const names = [
+  {
+    label: 'team',
+    pipe: workspaceNamePipe,
+    body: (name) => ({ name }),
+    max: 50,
+    type: InvalidWorkspaceRequest,
+    reason: 'กรุณาระบุชื่อทีม ความยาวไม่เกิน 50 ตัวอักษร',
+  },
+  {
+    label: 'LINE account',
+    pipe: lineAccountNamePipe,
+    body: (name) => ({ name }),
+    max: 50,
+    type: InvalidLineAccount,
+    reason: 'กรุณาระบุชื่อบัญชี ความยาวไม่เกิน 50 ตัวอักษร',
+  },
+  {
+    label: 'OA',
+    pipe: oaSettingsPipe,
+    body: (name) => ({ name }),
+    max: 50,
+    type: InvalidOaSettings,
+    reason: 'กรุณาระบุชื่อ OA ความยาวไม่เกิน 50 ตัวอักษร',
+  },
+  {
+    label: 'round',
+    pipe: scheduleRequestPipe,
+    body: (name) => input({ name }),
+    max: 80,
+    type: InvalidSchedule,
+    reason: 'กรุณาระบุชื่อรอบการส่ง ความยาวไม่เกิน 80 ตัวอักษร',
+  },
+];
+const badCharacter = 'ชื่อมีอักขระที่ใช้ไม่ได้ (อักขระควบคุม อักขระที่มองไม่เห็น หรือวรรณยุกต์ซ้อนเกิน 3 ตัว)';
+for (const n of names)
+  test(`a ${n.label} name is normalised, 1–${n.max} characters, with no hidden characters`, () => {
+    const ok = (raw, expected) =>
+      assert.equal(n.pipe.transform(n.body(raw)).name, expected, JSON.stringify(raw));
+    ok('  ฝ่าย \t  บริการ  ', 'ฝ่าย บริการ');
+    ok('ฝ่าย\nบริการ', 'ฝ่าย บริการ');
+    ok('Café', 'Café'); // NFD → NFC
+    ok('ก'.repeat(n.max), 'ก'.repeat(n.max));
+    ok('😀'.repeat(n.max), '😀'.repeat(n.max)); // code points, like PostgreSQL
+    ok('ปุ่มกี่น้ำ', 'ปุ่มกี่น้ำ');
+    ok('ก' + 'ิ่์', 'ก' + 'ิ่์'); // 3 marks on one letter: still allowed
+    for (const raw of ['', '   ', ' ', 'ก'.repeat(n.max + 1), '😀'.repeat(n.max + 1)])
+      rejects(n.pipe, n.body(raw), n.type, n.reason);
+    for (const raw of ['​', 'a​b', 'a\u0000b', 'a\u0007b', 'a‮b', 'a﻿b', 'ก' + '่'.repeat(4)])
+      rejects(n.pipe, n.body(raw), n.type, badCharacter);
+  });
