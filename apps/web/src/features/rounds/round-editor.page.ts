@@ -1,0 +1,71 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  type OnInit,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import type { ScheduleView } from '../../api';
+import { ConsoleStore } from '../../core/state/console.store';
+import { Editor } from '../../editor';
+
+/**
+ * /rounds/new and /rounds/:id/edit. Waits for the rounds to load (a reload lands here first), and goes back to
+ * /rounds when the round does not exist.
+ */
+@Component({
+  selector: 'app-round-editor-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Editor],
+  template: `
+    @if (store.settings(); as st) {
+      @if (!id() || schedule()) {
+        <app-editor
+          [schedule]="schedule()"
+          [groups]="store.groups()"
+          [groupsError]="store.groupsError()"
+          [groupsLoading]="store.groupsLoading()"
+          [loggedIn]="store.loggedIn()"
+          [placeholders]="st.placeholders"
+          [defaultMessage]="st.defaultMessage"
+          (saved)="saved($event)"
+          (closed)="close()"
+          (reloadGroups)="store.loadGroups()"
+          (sent)="store.testSent($event)"
+        />
+      }
+    }
+  `,
+})
+export class RoundEditorPage implements OnInit {
+  readonly store = inject(ConsoleStore);
+  private readonly router = inject(Router);
+  /** The round's ID from the path; absent for a new round. */
+  readonly id = input<string>();
+  readonly schedule = computed(() => {
+    const id = Number(this.id());
+    return this.id() ? (this.store.schedules()?.find((s) => s.id === id) ?? null) : null;
+  });
+
+  constructor() {
+    // Outside-world side effect only: leave a path that names no round once the rounds are known.
+    effect(() => {
+      if (this.id() && this.store.schedules() && !this.schedule()) void this.router.navigate(['/rounds']);
+    });
+  }
+  ngOnInit() {
+    // Connected already: fetch the groups now (a later connection fetches them itself).
+    this.store.needGroups();
+    window.scrollTo({ top: 0 });
+  }
+  async saved(s: ScheduleView) {
+    await this.router.navigate(['/rounds']);
+    await this.store.saved(s);
+  }
+  close() {
+    void this.router.navigate(['/rounds']);
+  }
+}

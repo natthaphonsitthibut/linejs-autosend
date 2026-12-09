@@ -1,4 +1,4 @@
-import { connect, dropSession, expect, header, restoreSession, test } from './support/app';
+import { addRound, connect, dropSession, expect, header, restoreSession, test } from './support/app';
 import type { Page } from '@playwright/test';
 
 // Exact names: while the label swaps, the old one is still read for a moment (both texts at once).
@@ -9,7 +9,11 @@ const rows = (page: Page) =>
   sessions(page)
     .getByRole('row')
     .filter({ has: page.getByRole('cell') });
-const openHistory = (page: Page) => page.getByRole('tab', { name: /^ประวัติการส่ง/ }).click();
+const openHistory = (page: Page) =>
+  page
+    .getByRole('navigation', { name: 'เมนูหลัก' })
+    .getByRole('link', { name: /^ประวัติการส่ง/ })
+    .click();
 
 test('a dropped session shows when and why; reconnecting clears it; the history keeps both', async ({
   page,
@@ -67,4 +71,23 @@ test('disconnecting is recorded as the owner ending the connection, not as a dro
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).first()).toContainText('ยกเลิกการเชื่อมต่อ');
   await expect(rows(page).first()).toContainText('น้อยกว่า 1 นาที');
+});
+
+test('the history tab count says what it counts: deliveries that need checking, not all of them', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await connect(page);
+  await addRound(page, { name: 'รอบเช้า', time: '08:00', days: 'ทุกวัน', groups: [1, 2] });
+  dropSession('network');
+  const row = page.getByRole('row', { name: /รอบเช้า/ });
+  await row.getByRole('button', { name: 'ส่งทันที' }).click();
+  await row.getByRole('group', { name: 'ยืนยันการส่ง' }).getByRole('button', { name: 'ยืนยันการส่ง' }).click();
+  const count = page
+    .getByRole('navigation', { name: 'เมนูหลัก' })
+    .getByRole('link', { name: /^ประวัติการส่ง/ })
+    .locator('[data-slot="badge"]');
+  await expect(page.getByRole('link', { name: 'ประวัติการส่ง 2 รายการต้องตรวจสอบ' })).toBeVisible();
+  await count.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('2 รายการต้องตรวจสอบ');
 });

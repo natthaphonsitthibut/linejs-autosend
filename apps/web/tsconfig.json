@@ -32,7 +32,8 @@
       "@spartan-ng/helm/toggle-group": ["./src/shared/ui/toggle-group/src/index.ts"],
       "@spartan-ng/helm/toggle": ["./src/shared/ui/toggle/src/index.ts"],
       "@spartan-ng/helm/separator": ["./src/shared/ui/separator/src/index.ts"],
-      "@spartan-ng/helm/card": ["./src/shared/ui/card/src/index.ts"]
+      "@spartan-ng/helm/card": ["./src/shared/ui/card/src/index.ts"],
+      "@spartan-ng/helm/tooltip": ["./src/shared/ui/tooltip/src/index.ts"]
     }
   },
   "angularCompilerOptions": {

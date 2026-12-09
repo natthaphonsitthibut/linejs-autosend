@@ -145,6 +145,7 @@
     --ease: cubic-bezier(0.25, 1, 0.5, 1); /* ease-out-quart */
     --fast: 150ms;
     --mid: 220ms;
+    --slow: 320ms;
 
     --z-sticky: 10;
     --z-popover: 30;
@@ -410,10 +411,10 @@
   .tab:hover ng-icon {
     color: var(--ink-2);
   }
-  .tab[aria-selected='true'] {
+  .tab[aria-current='page'] {
     color: var(--ink);
   }
-  .tab[aria-selected='true'] ng-icon {
+  .tab[aria-current='page'] ng-icon {
     color: var(--brand);
   }
   .tab:focus-visible {
@@ -567,8 +568,31 @@
     text-align: right;
     white-space: nowrap;
   }
+  /* inline-flex buttons sit on their first item's baseline: an icon-first button would ride higher than a text-first one */
+  .row-actions > [data-slot='button'] {
+    vertical-align: middle;
+  }
   .row-actions > [data-slot='button'] + [data-slot='button'] {
     margin-left: 4px;
+  }
+  /* A confirmation floats over the row's buttons, which keep their space: the table's columns never move */
+  .row-actions.asking {
+    position: relative;
+  }
+  .row-actions.asking > [data-slot='button'] {
+    visibility: hidden;
+  }
+  .row-actions > .confirm {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    translate: 0 -50%;
+    z-index: 1;
+    width: max-content;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--card);
+    box-shadow: var(--shadow-hairline);
   }
 
   .rounds .time {
@@ -657,12 +681,39 @@
     background: var(--sunken);
     padding: 16px;
   }
+  /* The message panel grows from nothing to its height (and back), its content fading in as it opens */
+  .reveal {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows var(--slow) var(--ease);
+    @starting-style {
+      grid-template-rows: 0fr;
+    }
+  }
+  tr.detail.leaving .reveal {
+    grid-template-rows: 0fr;
+    transition-duration: var(--mid);
+  }
+  .reveal-clip {
+    min-height: 0;
+    overflow: hidden;
+  }
   .detail-body {
     display: grid;
     grid-template-columns: minmax(0, 520px) 1fr;
     gap: 24px;
     align-items: start;
-    animation: rise var(--mid) var(--ease);
+    transition:
+      opacity var(--slow) var(--ease),
+      translate var(--slow) var(--ease);
+    @starting-style {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+  }
+  tr.detail.leaving .detail-body {
+    opacity: 0;
+    transition-duration: var(--fast);
   }
   .meta {
     margin: 0;
@@ -1547,6 +1598,17 @@
     .row-actions > [data-slot='button'] + [data-slot='button'] {
       margin-left: 0;
     }
+    /* Stacked rows have room: the confirmation takes the buttons' place */
+    .row-actions > .confirm {
+      position: static;
+      translate: none;
+      width: auto;
+      flex-wrap: wrap;
+      white-space: normal;
+    }
+    .row-actions.asking > [data-slot='button'] {
+      display: none;
+    }
     .confirm {
       justify-content: flex-start;
     }
@@ -1577,13 +1639,13 @@
       opacity 260ms var(--ease),
       transform 320ms var(--ease);
   }
-  .view[data-slide='from-right'] {
+  [data-slide='from-right'] > .view {
     @starting-style {
       opacity: 0;
       transform: translateX(28px);
     }
   }
-  .view[data-slide='from-left'] {
+  [data-slide='from-left'] > .view {
     @starting-style {
       opacity: 0;
       transform: translateX(-28px);

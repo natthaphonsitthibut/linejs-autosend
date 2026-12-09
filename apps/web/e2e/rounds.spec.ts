@@ -63,13 +63,19 @@ test('suspend, send now, read history, delete', async ({ page }) => {
   await row.getByRole('button', { name: 'ส่งทันที' }).click();
   await row.getByRole('group', { name: 'ยืนยันการส่ง' }).getByRole('button', { name: 'ยืนยันการส่ง' }).click();
 
-  await page.getByRole('tab', { name: /^ประวัติการส่ง/ }).click();
+  await page
+    .getByRole('navigation', { name: 'เมนูหลัก' })
+    .getByRole('link', { name: /^ประวัติการส่ง/ })
+    .click();
   const sent = page.getByRole('row').filter({ hasText: 'ส่งสำเร็จ' });
   await expect(sent).toHaveCount(2);
   await sent.first().getByRole('button', { name: 'แสดงข้อความ' }).click();
   await expect(page.getByRole('row').filter({ hasText: 'รหัสข้อความ LINE' })).toContainText('fake-');
 
-  await page.getByRole('tab', { name: /^รอบการส่ง/ }).click();
+  await page
+    .getByRole('navigation', { name: 'เมนูหลัก' })
+    .getByRole('link', { name: /^รอบการส่ง/ })
+    .click();
   await row.getByRole('button', { name: 'ลบรอบการส่ง รอบบ่าย' }).click();
   await row
     .getByRole('group', { name: 'ยืนยันการลบ' })
@@ -89,7 +95,10 @@ test('the scheduler sends a round at its minute and the history updates live', a
     hourCycle: 'h23',
   }).format(new Date(Date.now() + 65_000));
   await addRound(page, { name: 'รอบตรวจสอบเวลา', time: at, days: 'ทุกวัน', groups: [3] });
-  await page.getByRole('tab', { name: /^ประวัติการส่ง/ }).click();
+  await page
+    .getByRole('navigation', { name: 'เมนูหลัก' })
+    .getByRole('link', { name: /^ประวัติการส่ง/ })
+    .click();
   // No reload or refresh click: the row arrives over the live feed.
   await expect(
     page.getByRole('row').filter({ hasText: 'รอบตรวจสอบเวลา' }).filter({ hasText: 'ส่งสำเร็จ' }),

@@ -1,0 +1,179 @@
+<section class="view" aria-labelledby="history-title">
+  <div class="section-head">
+    <div>
+      <h1 id="history-title">ประวัติการส่ง</h1>
+      <p class="muted">
+        <span
+          class="live"
+          [class.on]="live()"
+          [title]="live() ? 'อัปเดตอัตโนมัติ' : 'ขาดการเชื่อมต่อกับเซิร์ฟเวอร์ จะลองเชื่อมต่อใหม่อัตโนมัติ'"
+          ><span class="sr-only">{{ live() ? 'อัปเดตอัตโนมัติ' : 'ขาดการเชื่อมต่อแบบทันที' }}</span></span
+        >
+        @if (history(); as rows) { @if (rows.length) { {{ rows.length }} รายการล่าสุด@if (attention()) { ·
+        <span class="warn-text">ต้องตรวจสอบ {{ attention() }} รายการ</span> } } @else { ยังไม่มีรายการ } } @else {
+        <span hlmSkeleton class="line-skeleton" aria-hidden="true"></span> }
+      </p>
+    </div>
+    <button
+      type="button"
+      hlmBtn
+      [class.spinning]="refreshing()"
+      [attr.aria-busy]="refreshing()"
+      (click)="refresh()"
+    >
+      <ng-icon class="spin" name="lucideRefreshCw" />ปรับปรุงข้อมูล
+    </button>
+  </div>
+
+  @if (history(); as rows) { @if (!rows.length) {
+  <div hlmCard class="empty compact">
+    <h2>ยังไม่มีการส่ง</h2>
+    <p class="muted">รายการจะแสดงที่นี่เมื่อระบบส่งตามรอบ หรือเมื่อมีการส่งทันทีหรือส่งทดสอบ</p>
+  </div>
+  } @else {
+  <div
+    hlmCard
+    class="table-wrap max-wide:overflow-visible max-wide:rounded-none max-wide:border-0 max-wide:bg-transparent max-wide:shadow-none"
+  >
+    <table hlmTable class="history">
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh scope="col">วันเวลา</th>
+          <th hlmTh scope="col">รอบการส่ง</th>
+          <th hlmTh scope="col">กลุ่มปลายทาง</th>
+          <th hlmTh scope="col">สถานะ</th>
+          <th hlmTh scope="col"><span class="sr-only">จัดการ</span></th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (d of rows; track d.id) { @let at = formatStamp(d.updatedAt);
+        <tr
+          hlmTr
+          [class.fresh]="fresh().has(d.id)"
+          [class.open]="opened() === d.id"
+          [attr.data-state]="opened() === d.id ? 'open' : null"
+        >
+          <td hlmTd class="stamp" data-label="วันเวลา">
+            <span>{{ at.date }}</span> <span class="mono">{{ at.time }}</span>
+          </td>
+          <td hlmTd data-label="รอบการส่ง">
+            {{ d.scheduleName }}@if (d.trigger === 'manual') {
+            <span hlmBadge class="ml-2">ส่งด้วยตนเอง</span> }
+          </td>
+          <td hlmTd data-label="กลุ่มปลายทาง">{{ d.groupName }}</td>
+          <td hlmTd data-label="สถานะ">
+            <span class="status" [attr.data-status]="d.status">{{ statusLabel[d.status] }}</span>
+            @if (d.note) { <span class="note">{{ d.note }}</span> }
+          </td>
+          <td hlmTd class="row-actions" [class.asking]="asking('resend', d.id)">
+            @if (asking('resend', d.id)) {
+            <div class="confirm" role="group" aria-label="ยืนยันการส่งอีกครั้ง">
+              <span
+                >{{ d.status === 'unknown' ? 'อาจเป็นการส่งซ้ำ โปรดตรวจสอบในกลุ่มก่อน' : 'ส่งข้อความนี้อีกครั้ง' }}</span
+              >
+              <button type="button" hlmBtn variant="default" size="sm" (click)="resend(d)">ยืนยันการส่ง</button>
+              <button type="button" hlmBtn variant="ghost" size="sm" (click)="confirm.set(null)">
+                ยกเลิก
+              </button>
+            </div>
+            } @if (d.status === 'failed' || d.status === 'unknown') {
+            <button type="button" hlmBtn size="sm" [disabled]="!loggedIn()" (click)="ask('resend', d.id)">
+              <ng-icon name="lucideSend" />ส่งอีกครั้ง
+            </button>
+            }
+            <button
+              type="button"
+              hlmBtn
+              variant="ghost"
+              size="sm"
+              class="disclosure"
+              [attr.aria-expanded]="opened() === d.id"
+              (click)="toggleOpen(d.id)"
+            >
+              <span class="swap">
+                <span [class.on]="opened() !== d.id">แสดงข้อความ</span>
+                <span [class.on]="opened() === d.id">ซ่อนข้อความ</span>
+              </span>
+              <ng-icon class="chev" name="lucideChevronDown" />
+            </button>
+          </td>
+        </tr>
+        @if (opened() === d.id) {
+        <tr hlmTr class="detail" animate.leave="leaving">
+          <td hlmTd class="bg-muted wide:p-0" colspan="5">
+            <div class="reveal">
+              <div class="reveal-clip">
+                <div class="detail-body wide:p-4">
+                  <div class="bubble">{{ d.body }}</div>
+                  <dl class="meta">
+                    <div>
+                      <dt>รหัสข้อความ LINE</dt>
+                      <dd class="mono">{{ d.receipt ?? '—' }}</dd>
+                    </div>
+                    <div>
+                      <dt>บันทึกเมื่อ</dt>
+                      <dd>
+                        <span>{{ formatStamp(d.createdAt).date }}</span>
+                        <span class="mono">{{ formatStamp(d.createdAt).time }}</span>
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+        } }
+      </tbody>
+    </table>
+  </div>
+  } } @else if (!loadError()) {
+  <div class="skeleton-rows" aria-hidden="true">
+    <span hlmSkeleton class="rounded-none"></span><span hlmSkeleton class="rounded-none"></span
+    ><span hlmSkeleton class="rounded-none"></span><span hlmSkeleton class="rounded-none"></span>
+  </div>
+  <p class="sr-only" role="status">กำลังโหลดประวัติการส่ง</p>
+  }
+
+  <div class="section-head sub">
+    <h2 id="sessions-title">ประวัติการเชื่อมต่อบัญชี LINE</h2>
+  </div>
+  @if (sessions(); as events) { @if (!events.length) {
+  <p class="muted empty-line">ยังไม่มีประวัติการเชื่อมต่อ</p>
+  } @else {
+  <div
+    hlmCard
+    class="table-wrap max-wide:overflow-visible max-wide:rounded-none max-wide:border-0 max-wide:bg-transparent max-wide:shadow-none"
+  >
+    <table hlmTable class="history sessions" aria-labelledby="sessions-title">
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh scope="col">วันเวลา</th>
+          <th hlmTh scope="col">เหตุการณ์</th>
+          <th hlmTh scope="col">สาเหตุ</th>
+          <th hlmTh scope="col">ระยะเวลาที่เชื่อมต่อ</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (e of events; track e.id) { @let at = formatStamp(e.at);
+        <tr hlmTr>
+          <td hlmTd class="stamp" data-label="วันเวลา">
+            <span>{{ at.date }}</span> <span class="mono">{{ at.time }}</span>
+          </td>
+          <td hlmTd data-label="เหตุการณ์">
+            <span class="status" [attr.data-session]="e.kind">{{ sessionEventLabel[e.kind] }}</span>
+          </td>
+          <td hlmTd data-label="สาเหตุ">
+            @if (e.reason) { {{ e.reason }} } @else { <span class="none">—</span> }@if (e.detail && e.kind ===
+            'lost') { <span class="note mono">{{ e.detail }}</span> }
+          </td>
+          <td hlmTd data-label="ระยะเวลาที่เชื่อมต่อ">
+            @if (e.duration) { {{ e.duration }} } @else { <span class="none">—</span> }
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  } }
+</section>
