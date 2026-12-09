@@ -458,6 +458,8 @@ const noAccount: AccountStatus = {
   loggedIn: false,
   displayName: null,
   pictureUrl: null,
+  connectedBy: null,
+  connectedAt: null,
   login: { step: 'idle' },
   session: { state: 'unchecked', checkedAt: null, since: null, reason: null },
 };

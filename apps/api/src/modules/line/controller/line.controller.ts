@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put, Req } from '@nestjs/common';
 import {
   type LineAccountName,
   lineAccountNamePipe,
@@ -17,7 +17,8 @@ import { ListSessionEventsService } from '#modules/line/service/list-session-eve
 import { RemoveLineAccountService } from '#modules/line/service/remove-line-account.service.js';
 import { RenameLineAccountService } from '#modules/line/service/rename-line-account.service.js';
 import { StartLineLoginService } from '#modules/line/service/start-line-login.service.js';
-import { MinRole } from '#modules/workspace/controller/workspace.guard.js';
+import { userOf } from '#modules/workspace/controller/user-of.js';
+import { MinRole, type TeamRequest } from '#modules/workspace/controller/workspace.guard.js';
 
 /**
  * A team's LINE accounts. Everyone in the team sees them and may check a session; the owner adds, renames, removes,
@@ -70,8 +71,10 @@ export class LineController {
   @MinRole('owner') @HttpCode(200) @Post(':accountId/login') login(
     @Param('workspaceId', ParseIntPipe) team: number,
     @Param('accountId', ParseIntPipe) id: number,
+    @Req() req: TeamRequest,
   ) {
-    return this.startLogin.execute(team, id);
+    const { id: userId, email } = userOf(req);
+    return this.startLogin.execute(team, id, { userId, email });
   }
   @Get(':accountId/login') loginState(
     @Param('workspaceId', ParseIntPipe) team: number,
