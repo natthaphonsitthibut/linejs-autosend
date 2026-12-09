@@ -19,6 +19,7 @@ import { AddScheduleKind1797300000000 } from './migrations/1797300000000-add-sch
 import { CreateUsers1797400000000 } from './migrations/1797400000000-create-users.js';
 import { CreateWorkspaces1797500000000 } from './migrations/1797500000000-create-workspaces.js';
 import { CreateLineAccounts1797600000000 } from './migrations/1797600000000-create-line-accounts.js';
+import { CreateLoginAttempts1797700000000 } from './migrations/1797700000000-create-login-attempts.js';
 
 export const entities = [
   ScheduleEntity,
@@ -43,6 +44,7 @@ export const migrations = [
   CreateUsers1797400000000,
   CreateWorkspaces1797500000000,
   CreateLineAccounts1797600000000,
+  CreateLoginAttempts1797700000000,
 ];
 
 /** Migrations run on start so the owner never has to type a command; synchronize stays off. */

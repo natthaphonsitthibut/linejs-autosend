@@ -142,6 +142,37 @@ function contract() {
     assert.equal((await b.call('POST', '/api/oa/webhook', {})).status, 404);
   });
 
+  test('five wrong passwords in 15 minutes lock that e-mail for 15 minutes, known or not; success resets', async () => {
+    const minute = 60_000;
+    const login = (email, password) => browser().call('POST', '/api/auth/login', { email, password });
+    await browser().call('POST', '/api/auth/signup', {
+      email: 'somchai@example.com',
+      password: 'right-password',
+    });
+    for (let i = 0; i < 4; i++)
+      assert.equal((await login('somchai@example.com', 'wrong-password')).status, 401);
+    assert.equal((await login('somchai@example.com', 'right-password')).status, 200);
+    for (let i = 0; i < 4; i++)
+      assert.equal((await login('somchai@example.com', 'wrong-password')).status, 401);
+    api.clock.advance(16 * minute);
+    assert.equal((await login('somchai@example.com', 'wrong-password')).status, 401); // a new window: 1 of 5
+    for (let i = 0; i < 4; i++)
+      assert.equal((await login(' Somchai@Example.com', 'wrong-password')).status, 401);
+    const locked = await login('somchai@example.com', 'right-password');
+    assert.deepEqual(await error(locked), { status: 429, code: 'LOGIN_THROTTLED' });
+    api.clock.advance(14 * minute);
+    assert.equal((await login('somchai@example.com', 'right-password')).status, 429);
+    api.clock.advance(1 * minute + 1000);
+    assert.equal((await login('somchai@example.com', 'right-password')).status, 200);
+
+    for (let i = 0; i < 5; i++)
+      assert.equal((await login('nobody@example.com', 'whatever-pass')).status, 401);
+    assert.deepEqual(await error(await login('nobody@example.com', 'whatever-pass')), {
+      status: 429,
+      code: 'LOGIN_THROTTLED',
+    });
+  });
+
   test('logging out ends that session only', async () => {
     const one = browser();
     await one.call('POST', '/api/auth/signup', { email: 'somchai@example.com', password: 'x'.repeat(10) });

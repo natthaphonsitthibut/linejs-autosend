@@ -13,6 +13,13 @@ export class LoginFailed extends DomainError {
     super('LOGIN_FAILED', 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
   }
 }
+/** Too many wrong passwords for this e-mail: no password is checked until the lock ends. */
+export class LoginThrottled extends DomainError {
+  readonly kind = 'too_many';
+  constructor(minutes: number) {
+    super('LOGIN_THROTTLED', `เข้าสู่ระบบผิดหลายครั้ง โปรดลองใหม่ในอีก ${minutes} นาที`);
+  }
+}
 export class AuthRequired extends DomainError {
   readonly kind = 'unauthorized';
   constructor() {

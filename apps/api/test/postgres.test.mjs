@@ -18,7 +18,7 @@ before(async () => {
   db = new DataSource({ ...databaseOptions(url), migrationsRun: false });
   await db.initialize();
   await db.query(
-    'DROP TABLE IF EXISTS line_oa_channels, line_accounts, workspace_invitations, workspace_members, workspaces, user_sessions, users, case_acknowledgements, session_events, deliveries, schedule_targets, schedules, migrations CASCADE',
+    'DROP TABLE IF EXISTS login_attempts, line_oa_channels, line_accounts, workspace_invitations, workspace_members, workspaces, user_sessions, users, case_acknowledgements, session_events, deliveries, schedule_targets, schedules, migrations CASCADE',
   );
   await db.runMigrations();
 });
