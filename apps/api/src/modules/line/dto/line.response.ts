@@ -28,6 +28,11 @@ export const accountStatusResponse = z.strictObject({
   login: loginStateResponse,
   session: sessionStateResponse,
 });
+/** A team's LINE account with its status. */
+export const lineAccountResponse = accountStatusResponse.extend({ id: z.int(), name: z.string() });
+export const lineAccountsResponse = z.array(lineAccountResponse);
+export const lineAccountNameResponse = z.strictObject({ id: z.int(), name: z.string() });
+
 /** The connection history, newest first: no token, only a cleaned detail. */
 export const sessionEventsResponse = z.array(
   z.strictObject({
@@ -46,5 +51,6 @@ export const groupsResponse = z.array(z.strictObject({ id: z.string(), name: z.s
 export type LoginStateResponse = z.output<typeof loginStateResponse>;
 export type SessionStateResponse = z.output<typeof sessionStateResponse>;
 export type AccountStatusResponse = z.output<typeof accountStatusResponse>;
+export type LineAccountResponse = z.output<typeof lineAccountResponse>;
 export type SessionEventResponse = z.output<typeof sessionEventsResponse>[number];
 export type GroupResponse = z.output<typeof groupsResponse>[number];

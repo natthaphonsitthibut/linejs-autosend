@@ -21,6 +21,7 @@ import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCard } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { formatStamp } from './api';
 import { AuthStore } from './core/state/auth.store';
@@ -59,6 +60,7 @@ const pageOf = (url: string) =>
     HlmAlert,
     HlmBadge,
     HlmTooltipImports,
+    HlmToggleGroupImports,
     HlmCard,
     HlmSkeleton,
   ],
@@ -169,6 +171,10 @@ export class App implements OnInit {
 
   retryLoad() {
     void this.store.retryLoad();
+  }
+  chooseAccount(value: unknown) {
+    const id = Number(value);
+    if (Number.isInteger(id) && id > 0) void this.store.chooseAccount(id);
   }
   checkSession() {
     void this.store.checkSession();

@@ -82,12 +82,14 @@ test('test send and preview: one group and a message; the round name and time ar
   assert.deepEqual(testSendRequestPipe.transform({ ...target(), scheduleName: '  รอบเช้า ' }), {
     ...target(),
     scheduleName: 'รอบเช้า',
+    lineAccountId: null,
   });
   assert.deepEqual(testSendRequestPipe.transform({ groupId: group(1), message: 'hi', scheduleName: '  ' }), {
     groupId: group(1),
     groupName: '',
     message: 'hi',
     scheduleName: null,
+    lineAccountId: null,
   });
   assert.deepEqual(previewRequestPipe.transform({ ...target(), time: '08:30' }), {
     ...target(),

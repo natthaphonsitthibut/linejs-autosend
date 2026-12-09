@@ -35,6 +35,10 @@ export class InMemoryScheduleRepository extends ScheduleRepository {
     this.rows = this.rows.filter((r) => !(r.id === id && r.workspaceId === workspaceId));
     return this.rows.length < before;
   }
+  /** Whether a round sends from the account (for the in-memory accounts, like the database's foreign key). */
+  usesAccount(accountId: number) {
+    return Promise.resolve(this.rows.some((r) => r.lineAccountId === accountId));
+  }
   /** Test helper: pretend the round was saved at `iso`. */
   touch(id: number, iso: string) {
     const r = this.rows.find((x) => x.id === id);

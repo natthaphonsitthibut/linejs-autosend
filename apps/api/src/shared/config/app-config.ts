@@ -10,12 +10,18 @@ const env = z.object({
   COOKIE_SECURE: z.string().optional(),
   LINE_DRIVER: z.enum(['sdk', 'cli']).default('sdk'),
   LINE_FAKE: z.string().optional(),
-  LINE_OA_CHANNEL_SECRET: z.string().min(1).optional(),
-  LINE_OA_ACCESS_TOKEN: z.string().min(1).optional(),
   LINE_FAKE_STEP_MS: z.coerce.number().int().positive().default(1500),
   WORKSPACE_MAX_OWNED: z.coerce.number().int().min(1).default(2),
   WORKSPACE_MAX_JOINED: z.coerce.number().int().min(1).default(5),
   WORKSPACE_MAX_MEMBERS: z.coerce.number().int().min(1).default(5),
+  LINE_ACCOUNTS_PER_WORKSPACE: z.coerce.number().int().min(1).default(3),
+  APP_SECRET_KEY: z
+    .string()
+    .refine(
+      (v) => Buffer.from(v, 'base64').length === 32,
+      'must be 32 bytes, base64 (openssl rand -base64 32)',
+    )
+    .optional(),
   HOME: z.string().optional(),
   PATH: z.string().optional(),
 });
@@ -41,12 +47,13 @@ export class AppConfig {
     readonly lineFakeStepMs: number,
     /** The few variables the LINE CLI child process needs (it gets nothing else). */
     readonly cliEnv: { HOME?: string | undefined; PATH?: string | undefined },
-    /** The LINE OA: the secret that signs its webhooks (none = OA off) and its Messaging API token. Never logged. */
-    readonly oaChannelSecret: string | null = null,
-    readonly oaAccessToken: string | null = null,
     /** COOKIE_SECURE=1: the session cookie is sent over HTTPS only (set it when served behind HTTPS). */
     readonly cookieSecure = false,
     readonly workspaceLimits: TeamLimits = { owned: 2, joined: 5, members: 5 },
+    /** LINE accounts (LINEJS) a team may have. */
+    readonly lineAccountLimit = 3,
+    /** The key that encrypts the teams' OA secrets in the database (32 bytes). None = OA settings are off. Never logged. */
+    readonly appSecretKey: Buffer | null = null,
   ) {}
 
   static fromEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -65,10 +72,10 @@ export class AppConfig {
       e.LINE_FAKE === '1',
       e.LINE_FAKE_STEP_MS,
       { HOME: e.HOME, PATH: e.PATH },
-      e.LINE_OA_CHANNEL_SECRET ?? null,
-      e.LINE_OA_ACCESS_TOKEN ?? null,
       e.COOKIE_SECURE === '1',
       { owned: e.WORKSPACE_MAX_OWNED, joined: e.WORKSPACE_MAX_JOINED, members: e.WORKSPACE_MAX_MEMBERS },
+      e.LINE_ACCOUNTS_PER_WORKSPACE,
+      e.APP_SECRET_KEY ? Buffer.from(e.APP_SECRET_KEY, 'base64') : null,
     );
   }
 }

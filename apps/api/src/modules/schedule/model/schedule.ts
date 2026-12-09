@@ -15,6 +15,8 @@ export interface ScheduleInput {
   days: number[];
   enabled: boolean;
   targets: Target[];
+  /** The team's LINE account it sends from; null: the team's first account. */
+  lineAccountId: number | null;
 }
 /** A saved round; `workspaceId` is the team it belongs to (never shown: the path names the team). */
 export type Schedule = ScheduleInput & { id: number; workspaceId: number; updatedAt: string };

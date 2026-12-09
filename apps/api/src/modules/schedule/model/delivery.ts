@@ -14,6 +14,8 @@ export interface Delivery {
   trigger: Trigger;
   groupId: string;
   groupName: string;
+  /** The LINE account it went out from; null when the team had none (or it was removed since). */
+  lineAccountId: number | null;
   body: string;
   status: DeliveryStatus;
   receipt: string | null;
@@ -46,8 +48,8 @@ export class OutcomeUnknown extends Error {
   }
 }
 
-/** One group's delivery about to be claimed, in its team. */
+/** One group's delivery about to be claimed, in its team, from an account (null: the team's first). */
 export type Claim = Pick<
   Delivery,
-  'runKey' | 'scheduleId' | 'scheduleName' | 'trigger' | 'groupId' | 'groupName' | 'body'
+  'runKey' | 'scheduleId' | 'scheduleName' | 'trigger' | 'groupId' | 'groupName' | 'body' | 'lineAccountId'
 > & { workspaceId: number };

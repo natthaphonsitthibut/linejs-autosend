@@ -25,6 +25,23 @@
           (input)="name.set($any($event.target).value)"
         />
       </div>
+      @if (accounts().length > 1) {
+      <fieldset class="field">
+        <legend hlmLabel>ส่งด้วยบัญชี LINE</legend>
+        <div
+          hlmToggleGroup
+          type="single"
+          class="grid w-full grid-cols-1 gap-1"
+          aria-label="ส่งด้วยบัญชี LINE"
+          [value]="senderValue()"
+          (valueChange)="pickSender($event)"
+        >
+          @for (a of accounts(); track a.id) {
+          <button type="button" hlmToggleGroupItem [value]="'' + a.id">{{ a.name }}</button>
+          }
+        </div>
+      </fieldset>
+      }
       <div class="field">
         <span hlmLabel id="time-label">เวลาส่ง</span>
         <app-time-picker [(value)]="time" label="เวลาส่ง" [quick]="quickTimes" />

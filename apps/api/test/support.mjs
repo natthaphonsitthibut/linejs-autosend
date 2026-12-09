@@ -1,4 +1,5 @@
 // Test wiring: real services and adapters, with doubles only at the edges (fake LINE, in-memory repositories).
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,16 +15,21 @@ import { WorkspaceModule } from '../dist/modules/workspace/workspace.module.js';
 import { InMemorySessionStore } from '../dist/modules/auth/repository/in-memory-session-store.repository.js';
 import { InMemoryUserStore } from '../dist/modules/auth/repository/in-memory-user-store.repository.js';
 import { EventsModule } from '../dist/modules/events/events.module.js';
-import { FakeLineGateway } from '../dist/modules/line/gateway/fake-line.gateway.js';
+import { FakeLineGateways } from '../dist/modules/line/gateway/fake-line-gateways.gateway.js';
 import { LineModule } from '../dist/modules/line/line.module.js';
+import { LineAccountStore } from '../dist/modules/line/port/line-account-store.port.js';
+import { LineGateways } from '../dist/modules/line/port/line-gateways.port.js';
+import { InMemoryLineAccountStore } from '../dist/modules/line/repository/in-memory-line-account-store.repository.js';
+import { AccountRegistry } from '../dist/modules/line/service/account-registry.service.js';
+import { ResolveSenderService } from '../dist/modules/line/service/resolve-sender.service.js';
+import { OaChannelStore } from '../dist/modules/oa/port/oa-channel-store.port.js';
+import { InMemoryOaChannelStore } from '../dist/modules/oa/repository/in-memory-oa-channel-store.repository.js';
 import { FakeOaGateway } from '../dist/modules/oa/gateway/fake-oa.gateway.js';
 import { OaModule } from '../dist/modules/oa/oa.module.js';
 import { AcknowledgementLog } from '../dist/modules/oa/port/acknowledgement-log.port.js';
 import { OaMessenger } from '../dist/modules/oa/port/oa-messenger.port.js';
 import { InMemoryAcknowledgementLog } from '../dist/modules/oa/repository/in-memory-acknowledgement-log.repository.js';
-import { LineGateway } from '../dist/modules/line/port/line-gateway.port.js';
 import { SessionLog } from '../dist/modules/line/port/session-log.port.js';
-import { SessionMonitor } from '../dist/modules/line/service/session-monitor.service.js';
 import { InMemorySessionLog } from '../dist/modules/line/repository/in-memory-session-log.repository.js';
 import { SendLineMessageService } from '../dist/modules/line/service/send-line-message.service.js';
 import { VerifyLineSessionService } from '../dist/modules/line/service/verify-line-session.service.js';
@@ -43,23 +49,36 @@ export { BeforeSendError } from '../dist/modules/line/model/line.errors.js';
 
 export const group = (n) => 'c' + String(n).padStart(32, '0');
 
-/** The schedule module's send path over the fake LINE account: connected, instant sends, no pause. */
+/**
+ * The schedule module's send path for team 1, whose one LINE account (id 1, fake) is connected: instant sends, no
+ * pause. `accounts` / `gateways` add more accounts.
+ */
 export function setup({
   schedules = new InMemoryScheduleRepository(),
   journal = new InMemoryDeliveryJournal(),
 } = {}) {
-  // `line.verifyError` / `line.sendError(groupId)` decide failures.
-  const line = new FakeLineGateway({ sendDelayMs: 0 });
-  line.connect();
   const events = new ChangeFeed();
-  const session = new SessionMonitor(line, new InMemorySessionLog(), new SystemClock(), events);
+  const accounts = new InMemoryLineAccountStore();
+  void accounts.create(1, null, 3); // stored at once (the promise only reports it)
+  const gateways = new FakeLineGateways({ sendDelayMs: 0 });
+  const registry = new AccountRegistry(
+    accounts,
+    gateways,
+    new InMemorySessionLog(),
+    new SystemClock(),
+    events,
+  );
+  // `line.verifyError` / `line.sendError(groupId)` decide failures.
+  const line = gateways.for(1);
+  line.connect();
   const messenger = new LineModuleGateway(
-    new VerifyLineSessionService(session),
-    new SendLineMessageService(line),
+    new ResolveSenderService(accounts),
+    new VerifyLineSessionService(registry),
+    new SendLineMessageService(registry),
   );
   const dispatch = new DispatchService(messenger, journal, events);
   dispatch.pauseMs = 0;
-  return { line, events, schedules, journal, dispatch };
+  return { line, gateways, accounts, registry, messenger, events, schedules, journal, dispatch };
 }
 
 export const input = (over = {}) => ({
@@ -74,6 +93,7 @@ export const input = (over = {}) => ({
     groupName: 'เขต ' + n,
     message: 'เคส {เลขที่} ถึง {กลุ่ม} รอบ {รอบ} {เวลา}',
   })),
+  lineAccountId: null,
   ...over,
 });
 
@@ -93,15 +113,15 @@ export async function until(check, ms = 5000) {
 }
 
 /** Collects the change feed's events (pings left out). */
-export function recorder(events = new ChangeFeed()) {
+export function recorder(events = new ChangeFeed(), workspaceId = 1) {
   const seen = [];
-  const sub = events.stream().subscribe((e) => {
+  const sub = events.stream(workspaceId).subscribe((e) => {
     if (e.type !== 'ping') seen.push(e.type);
   });
   return { events, seen, stop: () => sub.unsubscribe() };
 }
 
-const config = (databaseUrl, oaSecret = null) =>
+const config = (databaseUrl, secretKey = true) =>
   new AppConfig(
     databaseUrl ?? 'postgres://unused',
     0,
@@ -111,8 +131,10 @@ const config = (databaseUrl, oaSecret = null) =>
     true,
     5,
     {},
-    oaSecret,
-    null,
+    false,
+    undefined,
+    3,
+    secretKey ? randomBytes(32) : null,
   );
 
 /**
@@ -122,9 +144,9 @@ const config = (databaseUrl, oaSecret = null) =>
  */
 export async function startApi(
   databaseUrl,
-  { oaSecret = null, anonymous = false, workspace = !anonymous } = {},
+  { oaSecret = null, anonymous = false, workspace = !anonymous, secretKey = true } = {},
 ) {
-  const line = new FakeLineGateway({ stepMs: 5, sendDelayMs: 0 });
+  const gateways = new FakeLineGateways({ stepMs: 5, sendDelayMs: 0 });
   const oa = new FakeOaGateway();
   // Real time, moved forward by hand when a test needs a session to expire.
   const clock = {
@@ -137,6 +159,7 @@ export async function startApi(
     },
   };
   const users = new InMemoryUserStore();
+  const rounds = new InMemoryScheduleRepository();
   let builder = databaseUrl
     ? Test.createTestingModule({ imports: [AppModule] })
     : Test.createTestingModule({
@@ -152,7 +175,11 @@ export async function startApi(
         providers: httpProviders,
       })
         .overrideProvider(ScheduleRepository)
-        .useValue(new InMemoryScheduleRepository())
+        .useValue(rounds)
+        .overrideProvider(LineAccountStore)
+        .useValue(new InMemoryLineAccountStore((id) => rounds.usesAccount(id)))
+        .overrideProvider(OaChannelStore)
+        .useValue(new InMemoryOaChannelStore())
         .overrideProvider(DeliveryJournal)
         .useValue(new InMemoryDeliveryJournal())
         .overrideProvider(SessionLog)
@@ -167,9 +194,9 @@ export async function startApi(
         .useValue(new InMemoryWorkspaceStore(users));
   builder = builder
     .overrideProvider(AppConfig)
-    .useValue(config(databaseUrl, oaSecret))
-    .overrideProvider(LineGateway)
-    .useValue(line)
+    .useValue(config(databaseUrl, secretKey))
+    .overrideProvider(LineGateways)
+    .useValue(gateways)
     .overrideProvider(OaMessenger)
     .useValue(oa)
     .overrideProvider(Clock)
@@ -216,14 +243,26 @@ export async function startApi(
   // Signed in as the owner of one team unless `anonymous`: every request below carries the session cookie.
   let cookie = '';
   let ws = null;
+  let account = null;
+  let channel = null;
   const owner = clientOf(() => cookie);
   const signIn = async () => {
     cookie = await sessionOf('owner@example.com');
-    if (workspace) ws = (await (await owner.post('/api/workspaces', { name: 'ทีมทดสอบ' })).json()).id;
+    if (!workspace) return;
+    ws = (await (await owner.post('/api/workspaces', { name: 'ทีมทดสอบ' })).json()).id;
+    account = (await (await owner.post(`/api/w/${ws}/line/accounts`, {})).json()).id;
+    if (oaSecret) {
+      const settings = { name: 'OA ทดสอบ', channelSecret: oaSecret, accessToken: 'test-access-token' };
+      channel = (await (await owner.put(`/api/w/${ws}/oa`, settings)).json()).channel.id;
+    }
   };
   if (!anonymous) await signIn();
   const api = {
-    line,
+    gateways,
+    /** The fake LINE behind the team's first account. */
+    get line() {
+      return gateways.for(account ?? 1);
+    },
     oa,
     clock,
     get cookie() {
@@ -236,8 +275,18 @@ export async function startApi(
     get ws() {
       return ws;
     },
+    /** The team's first LINE account. */
+    get account() {
+      return account;
+    },
+    /** The team's OA (when started with `oaSecret`). */
+    get channel() {
+      return channel;
+    },
     /** A path inside a team's API (the owner's team unless another id is given). */
     w: (path = '', id = ws) => `/api/w/${id}${path}`,
+    /** A path of one of the team's LINE accounts (its first unless another id is given). */
+    a: (path = '', id = account) => `/api/w/${ws}/line/accounts/${id}${path}`,
     /** Another person, signed up (or logged in) with their own cookie. */
     async user(email) {
       const theirs = await sessionOf(email);
@@ -246,14 +295,14 @@ export async function startApi(
     /** Empties the database and disconnects the fake account (PostgreSQL mode, between tests). */
     async reset() {
       // Log out first (that may record "disconnected"), then empty every table.
-      await api.post('/api/line/logout');
-      line.cancelLogin();
-      line.cancelLogin();
-      line.verifyError = null;
+      await api.post(api.a('/logout'));
+      api.line.cancelLogin();
+      api.line.cancelLogin();
+      api.line.verifyError = null;
       await app
         .get(DataSource)
         .query(
-          'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements, workspace_invitations, workspace_members, workspaces, user_sessions, users RESTART IDENTITY',
+          'TRUNCATE deliveries, schedule_targets, schedules, session_events, case_acknowledgements, line_oa_channels, line_accounts, workspace_invitations, workspace_members, workspaces, user_sessions, users RESTART IDENTITY',
         );
       clock.offset = 0;
       if (!anonymous) await signIn();
@@ -262,9 +311,9 @@ export async function startApi(
       oa.replyError = null;
       oa.nameError = null;
     },
-    async connect() {
-      await api.post('/api/line/login');
-      await until(async () => (await (await api.get('/api/line/login')).json()).step === 'done');
+    async connect(id = account) {
+      await api.post(api.a('/login', id));
+      await until(async () => (await (await api.get(api.a('/login', id))).json()).step === 'done');
     },
     /** Opens the event stream, runs `work`, and returns the first event of `type`. */
     async events(work, type) {

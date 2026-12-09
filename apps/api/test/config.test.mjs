@@ -42,13 +42,18 @@ test('LINE_DRIVER picks how LINE is reached: the in-process SDK by default, the 
   assert.throws(() => AppConfig.fromEnv({ DATABASE_URL: url, LINE_DRIVER: 'http' }), /LINE_DRIVER/);
 });
 
-test('the LINE OA is off unless its channel secret is set; its access token is optional', () => {
-  const off = AppConfig.fromEnv({ DATABASE_URL: url });
-  assert.deepEqual([off.oaChannelSecret, off.oaAccessToken], [null, null]);
-  const on = AppConfig.fromEnv({ DATABASE_URL: url, LINE_OA_CHANNEL_SECRET: 's', LINE_OA_ACCESS_TOKEN: 't' });
-  assert.deepEqual([on.oaChannelSecret, on.oaAccessToken], ['s', 't']);
+test('APP_SECRET_KEY (it seals OA secrets) must be 32 bytes in base64; without it OA settings are off', () => {
+  const url = 'postgres://x';
+  assert.equal(AppConfig.fromEnv({ DATABASE_URL: url }).appSecretKey, null);
+  const key = Buffer.alloc(32, 7).toString('base64');
+  assert.equal(AppConfig.fromEnv({ DATABASE_URL: url, APP_SECRET_KEY: key }).appSecretKey?.length, 32);
   assert.throws(
-    () => AppConfig.fromEnv({ DATABASE_URL: url, LINE_OA_CHANNEL_SECRET: '' }),
-    /LINE_OA_CHANNEL_SECRET/,
+    () => AppConfig.fromEnv({ DATABASE_URL: url, APP_SECRET_KEY: Buffer.alloc(16).toString('base64') }),
+    /APP_SECRET_KEY/,
+  );
+  assert.equal(AppConfig.fromEnv({ DATABASE_URL: url }).lineAccountLimit, 3);
+  assert.equal(
+    AppConfig.fromEnv({ DATABASE_URL: url, LINE_ACCOUNTS_PER_WORKSPACE: '1' }).lineAccountLimit,
+    1,
   );
 });

@@ -6,6 +6,7 @@ import {
   inject,
   input,
   type OnInit,
+  signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import type { ScheduleView } from '../../api';
@@ -28,12 +29,14 @@ import { Editor } from '../../editor';
           [groups]="store.groups()"
           [groupsError]="store.groupsError()"
           [groupsLoading]="store.groupsLoading()"
-          [loggedIn]="store.loggedIn()"
+          [loggedIn]="senderLoggedIn()"
+          [accounts]="store.accounts() ?? []"
+          (senderChange)="useSender($event)"
           [placeholders]="st.placeholders"
           [defaultMessage]="st.defaultMessage"
           (saved)="saved($event)"
           (closed)="close()"
-          (reloadGroups)="store.loadGroups()"
+          (reloadGroups)="store.loadGroups(senderId())"
           (sent)="store.testSent($event)"
         />
       }
@@ -50,6 +53,16 @@ export class RoundEditorPage implements OnInit {
     return this.id() ? (this.store.schedules()?.find((s) => s.id === id) ?? null) : null;
   });
 
+  /** The account the round sends from while editing (null: the team's first). */
+  private readonly sender = signal<number | null | undefined>(undefined);
+  readonly senderId = computed(() => {
+    const chosen = this.sender() === undefined ? (this.schedule()?.lineAccountId ?? null) : this.sender();
+    return chosen ?? this.store.accounts()?.[0]?.id ?? null;
+  });
+  readonly senderLoggedIn = computed(
+    () => this.store.accounts()?.find((a) => a.id === this.senderId())?.loggedIn ?? false,
+  );
+
   constructor() {
     // Outside-world side effect only: leave a path that names no round once the rounds are known.
     effect(() => {
@@ -58,12 +71,16 @@ export class RoundEditorPage implements OnInit {
   }
   ngOnInit() {
     // Connected already: fetch the groups now (a later connection fetches them itself).
-    this.store.needGroups();
+    this.store.needGroups(this.senderId());
     window.scrollTo({ top: 0 });
   }
   async saved(s: ScheduleView) {
     await this.router.navigate(['/rounds']);
     await this.store.saved(s);
+  }
+  useSender(id: number | null) {
+    this.sender.set(id);
+    this.store.needGroups(this.senderId());
   }
   close() {
     void this.router.navigate(['/rounds']);

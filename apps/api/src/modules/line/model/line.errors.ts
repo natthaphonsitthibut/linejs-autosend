@@ -39,3 +39,36 @@ export class GroupsUnavailable extends DomainError {
     super('LINE_UNAVAILABLE', 'ไม่สามารถดึงรายชื่อกลุ่มได้ โปรดตรวจสอบการเชื่อมต่อบัญชี LINE');
   }
 }
+
+/** No such account in this team (another team's account looks the same). */
+export class LineAccountNotFound extends DomainError {
+  readonly kind = 'not_found';
+  constructor() {
+    super('LINE_ACCOUNT_NOT_FOUND', 'ไม่พบบัญชี LINE ที่ระบุในทีมนี้');
+  }
+}
+export class LineAccountLimitReached extends DomainError {
+  readonly kind = 'conflict';
+  constructor(limit: number) {
+    super('LINE_ACCOUNT_LIMIT', `ทีมหนึ่งมีบัญชี LINE ได้ไม่เกิน ${limit} บัญชี`);
+  }
+}
+export class LineAccountInUse extends DomainError {
+  readonly kind = 'conflict';
+  constructor() {
+    super('LINE_ACCOUNT_IN_USE', 'มีรอบการส่งที่ใช้บัญชีนี้อยู่ โปรดเปลี่ยนบัญชีของรอบเหล่านั้นก่อน');
+  }
+}
+/** One QR at a time per team: another account of the team is being connected. */
+export class LineLoginBusy extends DomainError {
+  readonly kind = 'conflict';
+  constructor() {
+    super('LINE_LOGIN_BUSY', 'กำลังเชื่อมต่อบัญชี LINE อื่นของทีมนี้อยู่ โปรดรอให้เสร็จหรือยกเลิกก่อน');
+  }
+}
+export class InvalidLineAccount extends DomainError {
+  readonly kind = 'bad_request';
+  constructor(message: string) {
+    super('INVALID_LINE_ACCOUNT', message);
+  }
+}

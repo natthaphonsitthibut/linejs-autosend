@@ -34,8 +34,17 @@ const normalise = (b: MessageBody) => {
   };
 };
 
-/** One group and its message from the editor, sent right now. */
-export const testSendRequest = z.strictObject(shape, { error: malformed }).transform(normalise);
+const accountReason = 'บัญชี LINE ที่เลือกไม่ถูกต้อง';
+/** One group and its message from the editor, sent right now from the round's account (null: the team's first). */
+export const testSendRequest = z
+  .strictObject(
+    {
+      ...shape,
+      lineAccountId: z.int({ error: accountReason }).positive(accountReason).nullable().optional(),
+    },
+    { error: malformed },
+  )
+  .transform((b) => ({ ...normalise(b), lineAccountId: b.lineAccountId ?? null }));
 export type TestSendRequest = z.output<typeof testSendRequest>;
 
 /** One group and its message, filled in as it would be sent at `time` (the round's time; default now). */

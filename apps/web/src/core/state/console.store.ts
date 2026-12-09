@@ -8,6 +8,7 @@ import {
   type Delivery,
   formatStamp,
   type Group,
+  type LineAccount,
   type LoginState,
   type ScheduleView,
   type SessionEvent,
@@ -37,7 +38,18 @@ export class ConsoleStore implements OnDestroy {
   private readonly teams = inject(TeamStore);
 
   readonly settings = signal<Settings | null>(null);
-  readonly account = signal<AccountStatus | null>(null);
+  /** The team's LINE accounts, each with its status (null until loaded). */
+  readonly accounts = signal<LineAccount[] | null>(null);
+  /** The account the header shows and connects (kept per team in this browser); null: the team has none yet. */
+  readonly accountId = signal<number | null>(null);
+  /** The shown account's status; a team without accounts reads as one not connected yet. */
+  readonly account = computed<AccountStatus | null>(() => {
+    const list = this.accounts();
+    if (!list) return null;
+    return list.find((x) => x.id === this.accountId()) ?? noAccount;
+  });
+  /** The groups below belong to this account. */
+  readonly groupsOf = signal<number | null>(null);
   readonly login = signal<LoginState>({ step: 'idle' });
   readonly groups = signal<Group[]>([]);
   readonly groupsError = signal('');
@@ -194,18 +206,36 @@ export class ConsoleStore implements OnDestroy {
   }
   async loadAccount(first = false) {
     try {
-      const [a, sessions] = await Promise.all([api.account(), api.sessions()]);
-      this.account.set(a);
-      this.sessions.set(sessions);
+      const list = await api.lineAccounts();
+      const id = pickAccount(list, this.accountId() ?? Number(localStorage.getItem(this.accountKey())));
+      this.accountId.set(id);
+      this.sessions.set(id === null ? [] : await api.sessions(id));
+      this.accounts.set(list);
+      const a = this.account();
+      if (!a) return;
       // A failure left over from an earlier visit is not news: clear it instead of showing it again.
-      if (first && a.login.step === 'failed') {
-        await api.cancelLogin().catch(() => undefined);
+      if (first && a.login.step === 'failed' && id !== null) {
+        await api.cancelLogin(id).catch(() => undefined);
         this.login.set({ step: 'idle' });
       } else this.login.set(a.login);
       if (this.loggingIn()) this.pollLogin();
     } catch (e) {
       this.loadError.set(text(e));
     }
+  }
+  /** Shows another of the team's accounts in the header. */
+  async chooseAccount(id: number) {
+    if (id === this.accountId()) return;
+    clearTimeout(this.loginTimer);
+    this.accountId.set(id);
+    localStorage.setItem(this.accountKey(), String(id));
+    this.groups.set([]);
+    this.groupsOf.set(null);
+    await this.loadAccount();
+    if (this.loggedIn()) void this.loadGroups();
+  }
+  private accountKey() {
+    return `account:${String(this.teams.current()?.id ?? 0)}`;
   }
   async loadSchedules() {
     try {
@@ -235,12 +265,14 @@ export class ConsoleStore implements OnDestroy {
       this.loadError.set(text(e));
     }
   }
-  async loadGroups() {
-    if (this.groupsLoading()) return;
+  /** The groups of an account (the shown one unless another is named, e.g. the account a round sends from). */
+  async loadGroups(accountId: number | null = this.accountId()) {
+    if (this.groupsLoading() || accountId === null) return;
     this.groupsError.set('');
     this.groupsLoading.set(true);
     try {
-      const [list] = await Promise.all([api.groups(), new Promise((r) => setTimeout(r, 600))]);
+      const [list] = await Promise.all([api.groups(accountId), new Promise((r) => setTimeout(r, 600))]);
+      this.groupsOf.set(accountId);
       this.groups.set(list);
     } catch (e) {
       this.groupsError.set(text(e));
@@ -253,7 +285,9 @@ export class ConsoleStore implements OnDestroy {
     if (this.checking()) return;
     this.checking.set(true);
     try {
-      const s = await api.checkSession();
+      const id = this.accountId();
+      if (id === null) return;
+      const s = await api.checkSession(id);
       await this.loadAccount();
       const [message, tone] = sessionToast[s.state];
       this.toasts.show(message, tone);
@@ -263,9 +297,17 @@ export class ConsoleStore implements OnDestroy {
       this.checking.set(false);
     }
   }
+  /** Connects the shown account; a team without one gets its first account here. */
   async startLogin() {
     try {
-      this.login.set(await api.startLogin());
+      let id = this.accountId();
+      if (id === null) {
+        id = (await api.createAccount()).id;
+        this.accountId.set(id);
+        localStorage.setItem(this.accountKey(), String(id));
+        await this.loadAccount();
+      }
+      this.login.set(await api.startLogin(id));
       this.pollLogin();
     } catch (e) {
       this.toasts.show(text(e), 'error');
@@ -282,7 +324,9 @@ export class ConsoleStore implements OnDestroy {
     }, 1000);
     this.loginTimer = setTimeout(async () => {
       try {
-        const state = await api.loginState();
+        const id = this.accountId();
+        if (id === null) return;
+        const state = await api.loginState(id);
         this.login.set(state);
         if (state.step === 'done') {
           await this.loadAccount();
@@ -300,13 +344,15 @@ export class ConsoleStore implements OnDestroy {
   }
   async closeLogin() {
     clearTimeout(this.loginTimer);
-    await api.cancelLogin().catch(() => undefined);
+    const id = this.accountId();
+    if (id !== null) await api.cancelLogin(id).catch(() => undefined);
     this.login.set({ step: 'idle' });
   }
   async logout() {
     this.confirm.set(null);
     try {
-      await api.logout();
+      const id = this.accountId();
+      if (id !== null) await api.logout(id);
       this.groups.set([]);
       await this.loadAccount();
       this.toasts.show('ยกเลิกการเชื่อมต่อบัญชี LINE แล้ว', 'info');
@@ -316,8 +362,10 @@ export class ConsoleStore implements OnDestroy {
   }
 
   /** The groups list, fetched once the editor needs it. */
-  needGroups() {
-    if (this.loggedIn() && !this.groups().length) void this.loadGroups();
+  needGroups(accountId: number | null = this.accountId()) {
+    const connected = this.accounts()?.find((x) => x.id === accountId)?.loggedIn ?? false;
+    if (connected && (this.groupsOf() !== accountId || !this.groups().length))
+      void this.loadGroups(accountId);
   }
   async saved(s: ScheduleView) {
     this.toasts.show('บันทึกรอบการส่ง "' + s.name + '" เรียบร้อยแล้ว');
@@ -405,4 +453,15 @@ export class ConsoleStore implements OnDestroy {
     this.confirm.set({ kind, id });
   }
 }
+/** How a team without accounts reads in the header: not connected yet. */
+const noAccount: AccountStatus = {
+  loggedIn: false,
+  displayName: null,
+  pictureUrl: null,
+  login: { step: 'idle' },
+  session: { state: 'unchecked', checkedAt: null, since: null, reason: null },
+};
+/** The account to show: the one chosen before if it is still the team's, else the first. */
+const pickAccount = (list: LineAccount[], wanted: number) =>
+  (list.find((x) => x.id === wanted) ?? list[0])?.id ?? null;
 export const text = (e: unknown) => (e instanceof ApiError ? e.message : 'ดำเนินการไม่สำเร็จ');

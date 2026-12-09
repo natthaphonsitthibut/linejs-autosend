@@ -1,60 +1,70 @@
 import { Module } from '@nestjs/common';
-import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { Clock, SystemClock } from '#shared/clock/clock.js';
 import { AppConfig } from '#shared/config/app-config.js';
 import { ChangeFeedModule } from '#shared/events/change-feed.module.js';
 import { LineController } from './controller/line.controller.js';
-import { FakeLineGateway } from './gateway/fake-line.gateway.js';
-import { cliInvoke, cliSpawn, LinejsGateway, profilePath } from './gateway/linejs-cli.gateway.js';
-import { LinejsSdk, LinejsSdkGateway } from './gateway/linejs-sdk.gateway.js';
-import { LineGateway } from './port/line-gateway.port.js';
+import { FakeLineGateways } from './gateway/fake-line-gateways.gateway.js';
+import { LinejsGateways } from './gateway/linejs-gateways.gateway.js';
+import { LineAccountStore } from './port/line-account-store.port.js';
+import { LineGateways } from './port/line-gateways.port.js';
 import { SessionLog } from './port/session-log.port.js';
+import { TypeOrmLineAccountStore } from './repository/typeorm-line-account-store.repository.js';
 import { TypeOrmSessionLog } from './repository/typeorm-session-log.repository.js';
-import { ListSessionEventsService } from './service/list-session-events.service.js';
+import { AccountRegistry } from './service/account-registry.service.js';
 import { CancelLineLoginService } from './service/cancel-line-login.service.js';
 import { CheckLineSessionService } from './service/check-line-session.service.js';
+import { CreateLineAccountService } from './service/create-line-account.service.js';
 import { DisconnectLineService } from './service/disconnect-line.service.js';
+import { ForgetTeamLineSessionsService } from './service/forget-team-line-sessions.service.js';
 import { GetAccountStatusService } from './service/get-account-status.service.js';
 import { GetLineLoginService } from './service/get-line-login.service.js';
+import { ListLineAccountsService } from './service/list-line-accounts.service.js';
 import { ListLineGroupsService } from './service/list-line-groups.service.js';
+import { ListSessionEventsService } from './service/list-session-events.service.js';
+import { RemoveLineAccountService } from './service/remove-line-account.service.js';
+import { RenameLineAccountService } from './service/rename-line-account.service.js';
+import { ResolveSenderService } from './service/resolve-sender.service.js';
 import { SendLineMessageService } from './service/send-line-message.service.js';
-import { SessionMonitor } from './service/session-monitor.service.js';
 import { StartLineLoginService } from './service/start-line-login.service.js';
 import { VerifyLineSessionService } from './service/verify-line-session.service.js';
 
 /**
- * The real LINE through LINEJS (the SDK in this server, or the CLI with LINE_DRIVER=cli; both share the session file),
- * or the fake for demos and journeys (LINE_FAKE=1). One instance: calls to LINE run one at a time.
+ * Each team's LINE accounts: the real LINE through LINEJS (the SDK in this server, or the CLI with LINE_DRIVER=cli;
+ * both share each account's session file), or fakes for demos and journeys (LINE_FAKE=1). One gateway per account:
+ * calls to one account run one at a time.
  */
-function lineGateway(config: AppConfig): LineGateway {
+function lineGateways(config: AppConfig): LineGateways {
   if (config.lineFake)
-    return new FakeLineGateway({
+    return new FakeLineGateways({
       stepMs: config.lineFakeStepMs,
       controlFile: join(config.dataDir, 'fake-line.json'),
     });
-  // The session file is the owner's LINE login: owner-only folder and files, never committed.
-  process.umask(0o077);
-  mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
-  const profile = profilePath(config.dataDir);
-  if (config.lineDriver === 'sdk') return new LinejsSdkGateway(new LinejsSdk(profile));
-  return new LinejsGateway(cliInvoke(profile, config.cliEnv), cliSpawn(profile, config.cliEnv));
+  return new LinejsGateways(config.dataDir, config.lineDriver, config.cliEnv);
 }
 
 @Module({
   imports: [ChangeFeedModule],
   controllers: [LineController],
   providers: [
-    { provide: LineGateway, useFactory: lineGateway, inject: [AppConfig] },
+    { provide: LineGateways, useFactory: lineGateways, inject: [AppConfig] },
+    {
+      provide: LineAccountStore,
+      useFactory: (db: DataSource) => new TypeOrmLineAccountStore(db),
+      inject: [DataSource],
+    },
     {
       provide: SessionLog,
       useFactory: (db: DataSource) => new TypeOrmSessionLog(db),
       inject: [DataSource],
     },
     { provide: Clock, useClass: SystemClock },
-    ListSessionEventsService,
-    SessionMonitor,
+    AccountRegistry,
+    ListLineAccountsService,
+    CreateLineAccountService,
+    RenameLineAccountService,
+    RemoveLineAccountService,
     GetAccountStatusService,
     StartLineLoginService,
     GetLineLoginService,
@@ -62,9 +72,17 @@ function lineGateway(config: AppConfig): LineGateway {
     DisconnectLineService,
     ListLineGroupsService,
     CheckLineSessionService,
+    ListSessionEventsService,
+    ResolveSenderService,
     VerifyLineSessionService,
     SendLineMessageService,
+    ForgetTeamLineSessionsService,
   ],
-  exports: [VerifyLineSessionService, SendLineMessageService],
+  exports: [
+    ResolveSenderService,
+    VerifyLineSessionService,
+    SendLineMessageService,
+    ForgetTeamLineSessionsService,
+  ],
 })
 export class LineModule {}

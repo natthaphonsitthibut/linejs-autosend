@@ -8,6 +8,8 @@ export const deliveryResponse = z.strictObject({
   trigger: z.enum(['schedule', 'manual']),
   groupId: z.string(),
   groupName: z.string(),
+  /** The account it went out from (null: none was resolved, or it was removed since). */
+  lineAccountId: z.int().nullable(),
   body: z.string(),
   status: z.enum(['sending', 'sent', 'failed', 'unknown']),
   receipt: z.string().nullable(),

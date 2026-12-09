@@ -81,6 +81,7 @@
           <td hlmTd class="time" data-label="เวลา">{{ s.time }}</td>
           <td hlmTd class="name" data-label="รอบการส่ง">
             <strong>{{ s.name }}</strong>
+            @if (senderName(s); as sender) { <span hlmBadge class="ml-2">{{ sender }}</span> }
             <span class="sub" [title]="groupNames(s)">{{ s.targets.length }} กลุ่ม · {{ groupNames(s) }}</span>
           </td>
           <td hlmTd data-label="วันที่ส่ง">

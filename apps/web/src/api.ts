@@ -1,11 +1,12 @@
 import type {
   AccountStatusResponse as AccountStatus,
   GroupResponse as Group,
+  LineAccountResponse as LineAccount,
   LoginStateResponse as LoginState,
   SessionEventResponse as SessionEvent,
   SessionStateResponse as SessionState,
 } from '../../api/src/modules/line/dto/line.response';
-import type { AcknowledgementsResponse } from '../../api/src/modules/oa/dto/oa.response';
+import type { AcknowledgementsResponse, OaChannelResponse } from '../../api/src/modules/oa/dto/oa.response';
 import type { DeliveryResponse as Delivery } from '../../api/src/modules/schedule/dto/delivery.response';
 import type {
   ScheduleResponse as ScheduleView,
@@ -30,6 +31,7 @@ export type {
   Delivery,
   Group,
   Invitation,
+  LineAccount,
   LoginState,
   Member,
   NewInvitation,
@@ -90,6 +92,10 @@ export function useTeam(id: number | null) {
 const w = (path: string) => `/api/w/${String(team ?? 0)}${path}`;
 /** The current team's live change feed. */
 export const eventsUrl = () => w('/events');
+/** A path of one of the current team's LINE accounts. */
+const a = (id: number, path = '') => w(`/line/accounts/${id}${path}`);
+/** A team's OA as its owner sees it (never the secret or the token). */
+export type OaChannel = NonNullable<OaChannelResponse['channel']>;
 
 export interface Me {
   email: string;
@@ -103,22 +109,29 @@ export const auth = {
 
 export const api = {
   settings: () => call<Settings>('GET', '/api/settings'),
-  account: () => call<AccountStatus>('GET', '/api/line/status'),
-  startLogin: () => call<LoginState>('POST', '/api/line/login'),
-  loginState: () => call<LoginState>('GET', '/api/line/login'),
-  cancelLogin: () => call<undefined>('POST', '/api/line/login/cancel'),
-  logout: () => call<undefined>('POST', '/api/line/logout'),
-  groups: () => call<Group[]>('GET', '/api/line/groups'),
-  checkSession: () => call<SessionState>('POST', '/api/line/check'),
-  sessions: () => call<SessionEvent[]>('GET', '/api/line/sessions'),
+  lineAccounts: () => call<LineAccount[]>('GET', w('/line/accounts')),
+  createAccount: (name?: string) => call<LineAccount>('POST', w('/line/accounts'), name ? { name } : {}),
+  removeAccount: (id: number) => call<undefined>('DELETE', a(id)),
+  account: (id: number) => call<AccountStatus>('GET', a(id, '/status')),
+  startLogin: (id: number) => call<LoginState>('POST', a(id, '/login')),
+  loginState: (id: number) => call<LoginState>('GET', a(id, '/login')),
+  cancelLogin: (id: number) => call<undefined>('POST', a(id, '/login/cancel')),
+  logout: (id: number) => call<undefined>('POST', a(id, '/logout')),
+  groups: (id: number) => call<Group[]>('GET', a(id, '/groups')),
+  checkSession: (id: number) => call<SessionState>('POST', a(id, '/check')),
+  sessions: (id: number) => call<SessionEvent[]>('GET', a(id, '/sessions')),
+  oa: () => call<OaChannelResponse>('GET', w('/oa')),
+  saveOa: (settings: { name: string; channelSecret?: string; accessToken?: string }) =>
+    call<OaChannelResponse>('PUT', w('/oa'), settings),
+  removeOa: () => call<undefined>('DELETE', w('/oa')),
   schedules: () => call<ScheduleView[]>('GET', w('/schedules')),
   create: (s: ScheduleInput) => call<ScheduleView>('POST', w('/schedules'), s),
   update: (id: number, s: ScheduleInput) => call<ScheduleView>('PUT', w(`/schedules/${id}`), s),
   remove: (id: number) => call<undefined>('DELETE', w(`/schedules/${id}`)),
   sendNow: (id: number) => call<{ groups: number }>('POST', w(`/schedules/${id}/send`)),
   // Only the target's own fields: the editor's draft carries UI state the API's allow-list rejects.
-  testSend: (t: Target, scheduleName: string) =>
-    call<{ groups: number }>('POST', w('/test-send'), { ...target(t), scheduleName }),
+  testSend: (t: Target, scheduleName: string, lineAccountId: number | null) =>
+    call<{ groups: number }>('POST', w('/test-send'), { ...target(t), scheduleName, lineAccountId }),
   preview: (t: Target, scheduleName: string, time: string) =>
     call<{ text: string }>('POST', '/api/preview', { ...target(t), scheduleName, time }),
   history: () => call<Delivery[]>('GET', w('/deliveries')),

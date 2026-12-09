@@ -11,3 +11,11 @@ export const acknowledgementsResponse = z.array(
   }),
 );
 export type AcknowledgementsResponse = z.output<typeof acknowledgementsResponse>;
+
+/** A team's OA as the console sees it: never its secret or token. */
+export const oaChannelResponse = z.strictObject({
+  channel: z
+    .strictObject({ id: z.int(), name: z.string(), hasAccessToken: z.boolean(), webhookPath: z.string() })
+    .nullable(),
+});
+export type OaChannelResponse = z.output<typeof oaChannelResponse>;

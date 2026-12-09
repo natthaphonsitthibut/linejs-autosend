@@ -27,7 +27,7 @@ function world({ connected = true } = {}) {
   const monitor = new SessionMonitor(line, log, clock, r.events);
   return { line, log, clock, monitor, seen: r.seen, stop: r.stop };
 }
-const kinds = async (log) => (await log.recent(50)).map((e) => e.kind);
+const kinds = async (log) => (await log.recent(1, 50)).map((e) => e.kind);
 
 test('#1 first successful check records "connected" and reads ok since then', async () => {
   const w = world();
@@ -210,6 +210,8 @@ test('sending tells the console when deliveries are claimed, the session it chec
   const r = watch(w.events);
   await run(w.dispatch, [
     {
+      workspaceId: 1,
+      lineAccountId: null,
       runKey: 'k',
       scheduleId: 1,
       scheduleName: 'n',

@@ -15,16 +15,22 @@ export class TypeOrmSessionLog extends SessionLog {
   constructor(private readonly db: DataSource) {
     super();
   }
-  async append(event: NewSessionEvent) {
+  async append(accountId: number, event: NewSessionEvent) {
     const repo = this.db.getRepository(SessionEventEntity);
-    return toEvent(await repo.save(repo.create({ ...event, at: new Date(event.at) })));
+    return toEvent(
+      await repo.save(repo.create({ ...event, lineAccountId: String(accountId), at: new Date(event.at) })),
+    );
   }
-  async latest() {
-    return (await this.recent(1))[0] ?? null;
+  async latest(accountId: number) {
+    return (await this.recent(accountId, 1))[0] ?? null;
   }
-  /** Newest first by id (the primary key), so no extra index is needed. */
-  async recent(limit: number) {
-    const rows = await this.db.manager.find(SessionEventEntity, { order: { id: 'DESC' }, take: limit });
+  /** Newest first by id, per account (index on line_account_id, id). */
+  async recent(accountId: number, limit: number) {
+    const rows = await this.db.manager.find(SessionEventEntity, {
+      where: { lineAccountId: String(accountId) },
+      order: { id: 'DESC' },
+      take: limit,
+    });
     return rows.map(toEvent);
   }
 }

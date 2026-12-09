@@ -12,7 +12,14 @@ export class InMemoryDeliveryJournal extends DeliveryJournal {
     const found = this.rows.find((r) => r.runKey === c.runKey && r.groupId === c.groupId);
     if (found) {
       if (found.status !== 'failed') return false;
-      Object.assign(found, { status: 'sending', body: c.body, note: null, checkedAt: null, updatedAt: now });
+      Object.assign(found, {
+        status: 'sending',
+        body: c.body,
+        lineAccountId: c.lineAccountId,
+        note: null,
+        checkedAt: null,
+        updatedAt: now,
+      });
       return true;
     }
     this.rows.push({

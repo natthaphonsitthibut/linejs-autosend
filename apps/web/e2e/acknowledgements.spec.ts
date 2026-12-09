@@ -5,7 +5,7 @@ import { expect, test } from './support/app';
 
 const group = (n: number) => 'c' + String(n).padStart(32, '0');
 /** Presses "รับทราบ" under a case card, the way LINE tells the OA: a signed postback webhook. */
-async function press(request: APIRequestContext, ticket: string, userId: string) {
+async function press(request: APIRequestContext, webhook: string, ticket: string, userId: string) {
   const body = JSON.stringify({
     destination: 'U0',
     events: [
@@ -18,7 +18,7 @@ async function press(request: APIRequestContext, ticket: string, userId: string)
       },
     ],
   });
-  const res = await request.post('/api/oa/webhook', {
+  const res = await request.post(webhook, {
     headers: {
       'content-type': 'application/json',
       'x-line-signature': createHmac('sha256', oaSecret).update(body).digest('base64'),
@@ -33,10 +33,21 @@ const rows = (page: Page) =>
     .getByRole('row')
     .filter({ has: page.getByRole('cell') });
 
-test('acknowledgements pressed in LINE appear on their own page, newest first, as they happen', async ({
+test('the owner sets up the team OA; presses in LINE appear on their own page, newest first, as they happen', async ({
   page,
   request,
 }) => {
+  await page.goto('/team');
+  const oa = page.getByRole('region', { name: 'LINE OA ของทีม' });
+  await oa.getByLabel('ชื่อ OA').fill('OA ฝ่ายบริการ');
+  await oa.getByLabel(/^Channel secret/).fill(oaSecret);
+  await oa.getByRole('button', { name: 'บันทึก LINE OA' }).click();
+  const url = await oa.getByRole('textbox', { name: 'URL webhook' }).inputValue();
+  expect(url).toMatch(/\/api\/oa\/\d+\/webhook$/);
+  await expect(oa.getByLabel(/^Channel secret/)).toHaveValue('');
+  await expect(oa).toContainText('ยังไม่มี Channel access token');
+  const webhook = new URL(url).pathname;
+
   await page.goto('/');
   await page
     .getByRole('navigation', { name: 'เมนูหลัก' })
@@ -46,13 +57,13 @@ test('acknowledgements pressed in LINE appear on their own page, newest first, a
   await expect(page.getByRole('heading', { name: 'การรับทราบเคส' })).toBeVisible();
   await expect(page.getByText('ยังไม่มีการรับทราบ')).toBeVisible();
 
-  await press(request, '6901-0042', 'U1');
+  await press(request, webhook, '6901-0042', 'U1');
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('6901-0042');
   await expect(rows(page).first()).toContainText('ผู้ใช้ LINE');
 
-  await press(request, '6901-0043', 'U2');
-  await press(request, '6901-0043', 'U2'); // the same person again: still one row
+  await press(request, webhook, '6901-0043', 'U2');
+  await press(request, webhook, '6901-0043', 'U2'); // the same person again: still one row
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).first()).toContainText('6901-0043');
   await expect(rows(page).first()).toContainText(/\d\d:\d\d/);

@@ -13,6 +13,20 @@
 
     @if (team.current() && account(); as a) {
     <div class="account">
+      @if ((store.accounts()?.length ?? 0) > 1) {
+      <div
+        hlmToggleGroup
+        type="single"
+        class="flex flex-wrap gap-1"
+        aria-label="บัญชี LINE ที่แสดง"
+        [value]="'' + store.accountId()"
+        (valueChange)="chooseAccount($event)"
+      >
+        @for (x of store.accounts(); track x.id) {
+        <button type="button" hlmToggleGroupItem size="sm" [value]="'' + x.id">{{ x.name }}</button>
+        }
+      </div>
+      }
       <div class="account-id">
         <span class="avatar" [class.off]="!a.loggedIn" aria-hidden="true">
           @if (a.loggedIn && a.pictureUrl && !pictureFailed()) {
